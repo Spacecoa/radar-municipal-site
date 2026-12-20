@@ -131,18 +131,33 @@ def main():
             saida, ensure_ascii=False, separators=(",", ":")) + ";\n"
     ).encode("utf-8")
     compactado = gzip.compress(payload, compresslevel=9, mtime=0)
-    b64 = "\n".join(textwrap.wrap(
-        base64.b64encode(compactado).decode("ascii"), 76))
+    # O base64 é dividido em partes pequenas (dados-parte-N.js) para que
+    # cada arquivo caiba em revisões e transferências sem truncamento;
+    # dados.js apenas concatena as partes e descomprime.
+    cru = base64.b64encode(compactado).decode("ascii")
+    n_partes = 10
+    tam = -(-len(cru) // n_partes)
+    tam -= tam % 4
+    partes = [cru[i:i + tam] for i in range(0, len(cru), tam)]
+    while len(partes) > n_partes:  # funde a cauda na última parte
+        partes[-2] += partes.pop()
+    for i, parte in enumerate(partes):
+        linhas = "\n".join(textwrap.wrap(parte, 76))
+        args.saida.with_name(f"dados-parte-{i}.js").write_text(
+            "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"
+            f"(window.RADAR_PARTES = window.RADAR_PARTES || [])[{i}] = `\n"
+            f"{linhas}\n`;\n",
+            "utf-8")
     args.saida.write_text(
         "/* Gerado por tools/gerar_dados.py — não editar à mão.\n"
-        "   JSON oficial em gzip/base64; descompressão nativa, sem CDN. */\n"
+        "   JSON oficial em gzip/base64 dividido em partes; descompressão nativa, sem CDN. */\n"
         "window.RADAR_DADOS_PROMESSA = (async () => {\n"
         "  const aviso = document.getElementById(\"aviso-demo\");\n"
         "  if (aviso) aviso.textContent = \"Carregando dados oficiais…\";\n"
         "  if (typeof DecompressionStream !== \"function\") {\n"
         "    throw new Error(\"Descompressão nativa indisponível\");\n"
         "  }\n"
-        f"  const b64 = `{b64}`;\n"
+        "  const b64 = (window.RADAR_PARTES || []).join(\"\");\n"
         "  const binario = atob(b64.replace(/\\s/g, \"\"));\n"
         "  const bytes = new Uint8Array(binario.length);\n"
         "  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);\n"
