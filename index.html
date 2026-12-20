@@ -28,6 +28,7 @@
     <a class="marca" href="#topo">Radar<span>Municipal</span></a>
     <nav class="topo-nav" aria-label="Navegação principal">
       <a href="#gastos">Gastos</a>
+      <a href="#contratacoes">Contratações</a>
       <a href="#atencao">Pontos de atenção</a>
       <a href="#tradutor">Tradutor</a>
       <a href="#metodologia">Metodologia</a>
@@ -61,6 +62,7 @@
   <!-- Números-chave -->
   <section id="gastos" aria-labelledby="titulo-gastos">
     <h2 id="titulo-gastos" class="secao-titulo">O retrato do período</h2>
+    <p class="resumo-periodo" id="resumo-periodo"></p>
     <dl class="kpis" id="kpis"></dl>
   </section>
 
@@ -96,6 +98,16 @@
       <li><span class="linha-teto"></span>Teto legal: compras e serviços</li>
       <li><span class="linha-teto teto-obras"></span>Teto legal: obras</li>
     </ul>
+  </section>
+
+  <!-- Todas as contratações -->
+  <section id="contratacoes" aria-labelledby="titulo-contratacoes">
+    <h2 id="titulo-contratacoes" class="secao-titulo">Todas as contratações, uma por linha</h2>
+    <p class="secao-texto">A lista completa do período, da mais recente para a mais antiga.
+    Cada linha diz <strong>quando</strong>, <strong>o quê</strong>, <strong>com quem</strong> e
+    <strong>por quanto</strong> — o selo mostra se houve disputa pública.
+    O link “fonte” abre o documento oficial de onde a informação saiu.</p>
+    <div id="lista-contratacoes"></div>
   </section>
 
   <!-- Pontos de atenção -->
