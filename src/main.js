@@ -5,6 +5,11 @@
   "use strict";
 
   const D = window.RADAR_DADOS;
+  if (!D || !D.municipios) {
+    document.getElementById("aviso-demo").textContent =
+      "Dados indisponíveis. Recarregue a página ou consulte o repositório do projeto.";
+    return;
+  }
   const MESES = ["jan", "fev", "mar", "abr", "mai", "jun",
                  "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -52,11 +57,14 @@
   const ehDispensa = (c) => (c.modalidade || "").includes("dispensa");
   const nomeForn = (c) => c.fornecedor || "Fornecedor não identificado";
   const objetoDe = (c) => c.objeto || "Objeto não informado";
+  const esc = (v) => String(v).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[ch]);
 
   /* ---------- seletor ---------- */
   const seletor = document.getElementById("seletor-municipio");
   for (const [ibge, m] of Object.entries(D.municipios)) {
-    seletor.appendChild(el("option", { value: ibge }, `${m.nome} (${m.uf})`));
+    seletor.appendChild(el("option", { value: ibge }, `${m.nome || "Município"} (${m.uf || "UF"})`));
   }
   seletor.addEventListener("change", () => render(seletor.value));
 
@@ -111,7 +119,7 @@
       svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hD).toFixed(1)}" width="${larg}" height="${hD.toFixed(1)}" fill="var(--cor-disputa)" rx="2"><title>${MESES[v.i]}: ${fmtBRL.format(v.disputa)} com disputa</title></rect>`);
       y -= hD;
       const hS = esc(v.dispensa);
-      svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hS).toFixed(1)}" width="${larg}" height="${hS.toFixed(1)}" fill="var(--cor-dispensa)" rx="2"><title>${MESES[v.i]}: ${fmtBRL.format(v.dispensa)} sem disputa</title></rect>`);
+      svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hS).toFixed(1)}" width="${larg}" height="${hS.toFixed(1)}" fill="var(--cor-dispensa)" rx="3"><title>${MESES[v.i]}: ${fmtBRL.format(v.dispensa)} sem disputa</title></rect>`);
       svg.push(`<text class="rotulo-valor" x="${(x + larg / 2).toFixed(1)}" y="${(y - hS - 6).toFixed(1)}" text-anchor="middle">${fmtBRL.format(v.disputa + v.dispensa)}</text>`);
       svg.push(`<text class="rotulo-eixo" x="${(x + larg / 2).toFixed(1)}" y="${base + 18}" text-anchor="middle">${MESES[v.i]}</text>`);
     });
@@ -138,24 +146,27 @@
     }
 
     const W = 640, alturaLinha = 52, rotuloW = 200, barraW = W - rotuloW - 90;
-    const max = lista[0] ? lista[0].valor : 1;
+    const max = lista[0] && lista[0].valor > 0 ? lista[0].valor : 1;
     const svg = [`<svg viewBox="0 0 ${W} ${lista.length * alturaLinha + 10}" xmlns="http://www.w3.org/2000/svg">`];
     lista.forEach((f, i) => {
       const y = i * alturaLinha + 8;
       const w = Math.max(2, barraW * (f.valor / max));
       const concentrada = m.anomalias.some(a => a.tipo === "concentracao" && a.cnpj === f.cnpj);
       const cor = concentrada ? "var(--cor-dispensa)" : "var(--cor-disputa)";
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${f.nome.length > 26 ? f.nome.slice(0, 25) + "…" : f.nome}</text>`);
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 31}" opacity="0.7">${f.cnpj}</text>`);
-      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="34" fill="${cor}" rx="3"><title>${f.nome}: ${fmtBRL.format(f.valor)} (${fmtPct.format(f.valor / total)} do total)</title></rect>`);
-      svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 22}">${fmtPct.format(f.valor / total)}</text>`);
+      const participacao = total ? f.valor / total : 0;
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${esc(f.nome.length > 26 ? f.nome.slice(0, 25) + "…" : f.nome)}</text>`);
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 31}" opacity="0.7">${esc(f.cnpj)}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="34" fill="${cor}" rx="3"><title>${esc(f.nome)}: ${fmtBRL.format(f.valor)} (${fmtPct.format(participacao)} do total)</title></rect>`);
+      svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 22}">${fmtPct.format(participacao)}</text>`);
     });
     svg.push("</svg>");
     document.getElementById("grafico-fornecedores").innerHTML = svg.join("");
 
     const conc = m.anomalias.find(a => a.tipo === "concentracao");
     document.getElementById("nota-concentracao").textContent = conc
-      ? `Atenção: ${conc.fornecedor || "um único fornecedor"} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
+      ? Number.isFinite(conc.participacao)
+        ? `Atenção: ${conc.fornecedor || "um único fornecedor"} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
+        : "Atenção: há um padrão de concentração a verificar no período."
       : "";
   }
 
@@ -183,8 +194,10 @@
       const y = i * alturaLinha + 12;
       const w = Math.max(3, areaW * (c.valor / tetoMax));
       const perto = c.valor >= L.dispensa_compras * 0.75;
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${objetoDe(c).length > 30 ? objetoDe(c).slice(0, 29) + "…" : objetoDe(c)}</text>`);
-      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${objetoDe(c)} — ${nomeForn(c)}: ${fmtBRL.format(c.valor)}</title></rect>`);
+      const objeto = objetoDe(c);
+      const objetoCurto = objeto.length > 30 ? objeto.slice(0, 29) + "…" : objeto;
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${esc(objetoCurto)}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${esc(objeto)} — ${esc(nomeForn(c))}: ${fmtBRL.format(c.valor)}</title></rect>`);
       svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 18}">${fmtBRL.format(c.valor)}</text>`);
     });
     svg.push("</svg>");
@@ -215,10 +228,12 @@
         (a.n_contratacoes ? ` em ${a.n_contratacoes} contratações` : "")));
       corpo.append(el("p", { class: "explicacao" }, EXPLICACOES[a.tipo] || ""));
       const pq = el("div", { class: "pergunta-pronta" });
-      pq.append(el("p", null, `Pergunta pronta para a prefeitura: “${a.pergunta}”`));
+      const pergunta = a.pergunta ||
+        "Qual é a justificativa e a documentação deste padrão de contratação no período?";
+      pq.append(el("p", null, `Pergunta pronta para a prefeitura: “${pergunta}”`));
       const btn = el("button", { class: "botao-copiar", type: "button" }, "Copiar pergunta");
       btn.addEventListener("click", async () => {
-        const texto = `${a.pergunta} (pedido baseado na Lei de Acesso à Informação, Lei 12.527/2011 — dados do diário oficial)`;
+        const texto = `${pergunta} (pedido baseado na Lei de Acesso à Informação, Lei 12.527/2011 — dados do diário oficial)`;
         try {
           await navigator.clipboard.writeText(texto);
         } catch {
@@ -251,7 +266,20 @@
 
   /* ---------- render principal ---------- */
   function render(ibge) {
-    const m = D.municipios[ibge];
+    const bruto = D.municipios[ibge];
+    if (!bruto) return;
+    const contratacoes = Array.isArray(bruto.contratacoes)
+      ? bruto.contratacoes.map(c => ({
+          ...c, valor: Number.isFinite(c.valor) ? c.valor : 0
+        }))
+      : [];
+    const m = {
+      ...bruto,
+      nome: bruto.nome || "Município",
+      periodo: bruto.periodo || "não informado",
+      contratacoes,
+      anomalias: Array.isArray(bruto.anomalias) ? bruto.anomalias : []
+    };
     document.getElementById("periodo").textContent = `período: ${m.periodo}`;
     renderKpis(m);
     renderMensal(m);
