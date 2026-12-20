@@ -23,6 +23,10 @@ LIMITES = {
     "dispensa_obras": 130_984.20,
 }
 
+# A interface usa estes campos. Hashes e URLs de TXT continuam completos no
+# arquivo de cobertura do motor; aqui seriam apenas duplicação sem uso.
+CAMPOS_EDICAO_SITE = ("data", "edicao", "tipo", "suplemento", "url")
+
 # Nomes/UF dos municípios do piloto — mesmo cadastro do motor.
 NOMES = {
     "4106902": ("Curitiba", "PR"), "4105805": ("Colombo", "PR"),
@@ -78,6 +82,11 @@ def main():
                      if cobertura_path.exists() else None)
         if cobertura:
             periodo = f"{cobertura['primeira_data']} a {cobertura['ultima_data']}"
+            if cobertura.get("edicoes"):
+                cobertura["edicoes"] = [
+                    {k: e[k] for k in CAMPOS_EDICAO_SITE if k in e}
+                    for e in cobertura["edicoes"]
+                ]
             if edicoes_globais is None:
                 edicoes_globais = cobertura.get("edicoes") or []
             if cobertura.get("edicoes") == edicoes_globais:
@@ -99,7 +108,12 @@ def main():
     geral_path = args.dados / "cobertura-geral.json"
     geral = json.loads(geral_path.read_text("utf-8")) if geral_path.exists() else {}
     fonte = "diários oficiais (piloto)"
-    if geral:
+    fontes_distintas = {m["cobertura"].get("fonte") for m in municipios.values()
+                        if m.get("cobertura") and m["cobertura"].get("fonte")}
+    if len(fontes_distintas) > 1:
+        fonte = ("Diários oficiais — AMP e Querido Diário/OKBR; "
+                 "cobertura e período específicos em cada município")
+    elif geral:
         fonte = (f"Diário Oficial dos Municípios do Paraná (AMP), "
                  f"{geral['edicoes_pesquisadas']} edições de "
                  f"{geral['primeira_data']} a {geral['ultima_data']}")
@@ -110,7 +124,8 @@ def main():
              "municipios": municipios}
     args.saida.write_text(
         "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"
-        "window.RADAR_DADOS = " + json.dumps(saida, ensure_ascii=False, indent=2) + ";\n",
+        "window.RADAR_DADOS = " + json.dumps(
+            saida, ensure_ascii=False, separators=(",", ":")) + ";\n",
         "utf-8")
     print(f"{args.saida}: {len(municipios)} município(s)")
 

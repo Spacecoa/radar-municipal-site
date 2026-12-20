@@ -12,7 +12,7 @@ fiscalizar.
 ## O que o painel mostra
 
 - **Retrato do período** — total em atos conclusivos, fatia sem disputa, maior
-  contrato e pontos de atenção.
+  ato publicado e pontos de atenção.
 - **Publicação mês a mês** — separando disputa pública de contratação direta.
 - **Contratados e vencedores** — fornecedores identificados, sem agrupar atos
   desconhecidos como se fossem uma única empresa.
@@ -38,20 +38,34 @@ A conversão é feita por `tools/gerar_dados.py`:
 python tools/gerar_dados.py /caminho/radar-municipal/dados -o dados.js
 ```
 
-O painel publica o primeiro histórico real: **30 edições da AMP, de 06/11/2026
-a 18/12/2026**, com seções próprias dos três municípios em todas elas. Foram
-aceitos 11 atos conclusivos de Colombo e 4 de Paranaguá. Umuarama aparece com
-zero registros porque os atos encontrados não passaram nos critérios conclusivos;
-isso **não significa ausência de gastos**. Cada município oferece os links das
-30 edições para conferência.
+O painel reúne quatro municípios em dois recortes de cobertura, sempre visíveis
+na interface:
 
-A extração conservadora da AMP aceita somente extratos, resumos de contrato e
-homologações com valor explícito. Editais, autorizações, justificativas, erratas,
-aditivos, apostilamentos e atas de registro de preços não entram como gasto.
-Os valores representam **atos publicados, não pagamentos executados**.
+- **Colombo, Paranaguá e Umuarama:** 30 edições da AMP, de 06/11/2026 a
+  18/12/2026, com seções próprias dos três municípios em todas elas. Foram
+  aceitos 11 atos conclusivos de Colombo (R$ 6.835.982,62) e 4 de Paranaguá
+  (R$ 119.217,40). Umuarama aparece com zero registros porque os atos encontrados
+  não passaram nos critérios conclusivos; isso **não significa ausência de gastos**.
+- **Curitiba:** 538 documentos do Querido Diário entre 18/12/2025 e 17/12/2026
+  (226 edições principais e 312 suplementos), com 75 atos conclusivos após uma
+  deduplicação de republicação, totalizando R$ 238.819.295,38. A edição de
+  18/12/2026 não estava indexada e não foi estimada.
+
+Cada município oferece os links de todos os documentos de sua cobertura para
+conferência. Curitiba também apresenta o link do portal oficial municipal.
+
+A extração conservadora aceita somente atos com valor global explícito e atribuição
+confiável. Editais, autorizações, justificativas, erratas, aditivos, reajustes,
+prorrogações, alterações contratuais, apostilamentos e atas ou registros de preços
+não entram como nova contratação. CNPJ inconsistente é preservado como publicado,
+marcado com `*` e explicado na interface, sem correção por suposição.
+Os valores representam **atos publicados, não pagamentos executados**, e não
+representam todo o gasto municipal.
 
 Arquivos opcionais `cobertura-geral.json` e `cobertura-<ibge>.json`, na pasta de
 dados do motor, alimentam o período, a contagem de edições e os links das fontes.
+O site conserva os campos de edição que efetivamente apresenta; hashes SHA-256,
+URLs de TXT e demais metadados de integridade permanecem completos no motor.
 A faixa de origem muda automaticamente de amarelo (demonstração) para verde
 (real) conforme `meta.fonte`. O radar nunca inventa dado.
 
