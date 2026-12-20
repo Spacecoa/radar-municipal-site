@@ -45,8 +45,13 @@
     if (texto != null) e.textContent = texto;
     return e;
   }
-  const mesDa = (data) => Number(data.slice(5, 7)) - 1;
+  const mesDa = (data) => {
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(data || "");
+    return m ? Number(m[1]) - 1 : -1;
+  };
   const ehDispensa = (c) => (c.modalidade || "").includes("dispensa");
+  const nomeForn = (c) => c.fornecedor || "Fornecedor não identificado";
+  const objetoDe = (c) => c.objeto || "Objeto não informado";
 
   /* ---------- seletor ---------- */
   const seletor = document.getElementById("seletor-municipio");
@@ -57,13 +62,14 @@
 
   /* ---------- KPIs ---------- */
   function renderKpis(m) {
-    const total = m.contratacoes.reduce((s, c) => s + c.valor, 0);
-    const disp = m.contratacoes.filter(ehDispensa);
-    const totalDisp = disp.reduce((s, c) => s + c.valor, 0);
+    const cs = m.contratacoes || [];
+    const total = cs.reduce((s, c) => s + (c.valor || 0), 0);
+    const disp = cs.filter(ehDispensa);
+    const totalDisp = disp.reduce((s, c) => s + (c.valor || 0), 0);
     const kpis = [
-      ["Total contratado", fmtBRL.format(total), `${m.contratacoes.length} contratações no período`],
+      ["Total contratado", fmtBRL.format(total), `${cs.length} contratações no período`],
       ["Sem disputa", fmtPct.format(total ? totalDisp / total : 0), `${disp.length} dispensas de licitação`],
-      ["Maior contrato", fmtBRL.format(Math.max(...m.contratacoes.map(c => c.valor))), "maior valor individual"],
+      ["Maior contrato", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
       ["Pontos de atenção", String(m.anomalias.length), "padrões que merecem pergunta"]
     ];
     const box = document.getElementById("kpis");
@@ -82,9 +88,15 @@
     const porMes = Array.from({ length: 12 }, () => ({ disputa: 0, dispensa: 0 }));
     for (const c of m.contratacoes) {
       const i = mesDa(c.data);
-      if (ehDispensa(c)) porMes[i].dispensa += c.valor; else porMes[i].disputa += c.valor;
+      if (i < 0) continue; // data ausente/inválida: fora do gráfico, nunca quebra
+      if (ehDispensa(c)) porMes[i].dispensa += c.valor || 0;
+      else porMes[i].disputa += c.valor || 0;
     }
     const usados = porMes.map((v, i) => ({ ...v, i })).filter(v => v.disputa || v.dispensa);
+    if (!usados.length) {
+      document.getElementById("grafico-mensal").textContent = "Sem contratações datadas no período.";
+      return;
+    }
     const max = Math.max(...usados.map(v => v.disputa + v.dispensa));
     const W = 640, H = 240, base = 200, topo = 20;
     const passo = W / usados.length, larg = Math.min(56, passo * 0.62);
@@ -111,14 +123,19 @@
   function renderFornecedores(m) {
     const porForn = new Map();
     for (const c of m.contratacoes) {
-      const k = `${c.fornecedor}|${c.cnpj}`;
-      porForn.set(k, (porForn.get(k) || 0) + c.valor);
+      const k = `${nomeForn(c)}|${c.cnpj || "CNPJ não extraído"}`;
+      porForn.set(k, (porForn.get(k) || 0) + (c.valor || 0));
     }
-    const total = m.contratacoes.reduce((s, c) => s + c.valor, 0);
+    const total = m.contratacoes.reduce((s, c) => s + (c.valor || 0), 0);
     const lista = [...porForn.entries()]
       .map(([k, v]) => ({ nome: k.split("|")[0], cnpj: k.split("|")[1], valor: v }))
       .sort((a, b) => b.valor - a.valor)
       .slice(0, 6);
+    if (!lista.length) {
+      document.getElementById("grafico-fornecedores").textContent = "Sem fornecedores no período.";
+      document.getElementById("nota-concentracao").textContent = "";
+      return;
+    }
 
     const W = 640, alturaLinha = 52, rotuloW = 200, barraW = W - rotuloW - 90;
     const max = lista[0] ? lista[0].valor : 1;
@@ -138,7 +155,7 @@
 
     const conc = m.anomalias.find(a => a.tipo === "concentracao");
     document.getElementById("nota-concentracao").textContent = conc
-      ? `Atenção: ${conc.fornecedor} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
+      ? `Atenção: ${conc.fornecedor || "um único fornecedor"} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
       : "";
   }
 
@@ -166,8 +183,8 @@
       const y = i * alturaLinha + 12;
       const w = Math.max(3, areaW * (c.valor / tetoMax));
       const perto = c.valor >= L.dispensa_compras * 0.75;
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${c.objeto.length > 30 ? c.objeto.slice(0, 29) + "…" : c.objeto}</text>`);
-      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${c.objeto} — ${c.fornecedor}: ${fmtBRL.format(c.valor)}</title></rect>`);
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${objetoDe(c).length > 30 ? objetoDe(c).slice(0, 29) + "…" : objetoDe(c)}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${objetoDe(c)} — ${nomeForn(c)}: ${fmtBRL.format(c.valor)}</title></rect>`);
       svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 18}">${fmtBRL.format(c.valor)}</text>`);
     });
     svg.push("</svg>");
@@ -189,7 +206,8 @@
       sum.append(el("span", { class: `etiqueta ${a.tipo}` },
         a.tipo === "fracionamento" ? "Compra fatiada"
         : a.tipo === "concentracao" ? "Um fornecedor só" : "Fora da média"));
-      const h3 = el("h3", null, a.fornecedor || "Padrão no município");
+      const h3 = el("h3", null, a.fornecedor ||
+        (a.tipo === "pico_dispensa" ? `Dispensas em ${a.mes || "um mês"}` : "Fornecedor não identificado"));
       sum.append(h3);
       const corpo = el("div", { class: "alerta-corpo" });
       const valor = a.valor_total || a.valor || 0;
@@ -243,5 +261,12 @@
   }
 
   renderGlossario();
+  // Faixa de origem dos dados: demo (amarelo) ou real (sálvia), conforme dados.js
+  const aviso = document.getElementById("aviso-demo");
+  if (D.meta.fonte !== "demonstração") {
+    aviso.style.background = "var(--savia)";
+    aviso.textContent = `Dados reais — ${D.meta.fonte}. Gerado em ${D.meta.gerado_em}. ` +
+      "Ponto de atenção é pergunta, nunca acusação. O radar nunca inventa dado.";
+  }
   render(seletor.value);
 })();

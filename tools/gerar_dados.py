@@ -37,9 +37,24 @@ NOMES = {
 
 
 def detectar_anomalias(contratacoes):
-    """Importa as regras do motor para garantir consistência com o WhatsApp/alertas."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "radar-municipal"))
-    from radar import anomalias  # noqa: E402
+    """Importa as regras do motor para garantir consistência com os alertas.
+
+    Procura o radar-municipal: variável RADAR_MOTOR, depois como repo irmão
+    (../radar-municipal). Se não achar, falha com mensagem clara — nunca
+    inventa regra própria.
+    """
+    import os
+    candidatos = [os.getenv("RADAR_MOTOR"),
+                  str(Path(__file__).resolve().parents[2] / "radar-municipal")]
+    for c in candidatos:
+        if c and (Path(c) / "radar" / "anomalias.py").exists():
+            sys.path.insert(0, c)
+            break
+    try:
+        from radar import anomalias  # noqa: E402
+    except ModuleNotFoundError:
+        sys.exit("Motor radar-municipal não encontrado. Clone como repo irmão "
+                 "ou defina RADAR_MOTOR=/caminho/radar-municipal")
     return anomalias.detectar(contratacoes)
 
 
@@ -61,8 +76,10 @@ def main():
         anomalias = []
         for a in detectar_anomalias(cs):
             a = dict(a)
-            forn = next((c["fornecedor"] for c in cs if c.get("cnpj") == a.get("cnpj")), None)
-            a["fornecedor"] = forn
+            forn = next((c.get("fornecedor") for c in cs
+                         if c.get("cnpj") and c.get("cnpj") == a.get("cnpj")
+                         and c.get("fornecedor")), None)
+            a["fornecedor"] = forn  # None -> site mostra "Fornecedor não identificado"
             anomalias.append(a)
         municipios[ibge] = {"nome": nome, "uf": uf, "periodo": periodo,
                             "contratacoes": cs, "anomalias": anomalias}
