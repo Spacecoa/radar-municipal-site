@@ -1,0 +1,247 @@
+/* Radar Municipal — renderização dos dados (vanilla JS, sem dependências).
+ * Lê window.RADAR_DADOS (dados.js) e desenha KPIs, gráficos SVG e acordeões.
+ */
+(function () {
+  "use strict";
+
+  const D = window.RADAR_DADOS;
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun",
+                 "jul", "ago", "set", "out", "nov", "dez"];
+
+  const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
+
+  const EXPLICACOES = {
+    fracionamento: "Quando uma compra grande é dividida em várias menores, cada uma abaixo do valor que exige licitação, a disputa pública some. Juntas, as compras passariam do teto — separadas, passam sem concorrência.",
+    concentracao: "Receber muito não é problema por si só. Mas quando um único fornecedor concentra a maior parte do gasto, vale perguntar se outras empresas tiveram chance real de competir.",
+    pico_dispensa: "Quando as compras sem licitação disparam num mês, fora da média do município, vale perguntar o que mudou — uma emergência real ou uma rotina que virou exceção."
+  };
+
+  const GLOSSARIO = [
+    { termo: "Dispensa de licitação",
+      def: "Compra feita direto, sem disputa, porque o valor ficou abaixo do teto legal. É legal — mas quando vira rotina, a concorrência desaparece.",
+      original: "no diário: “dispensa de licitação”, art. 75 da Lei 14.133/2021" },
+    { termo: "Pregão eletrônico",
+      def: "Leilão ao contrário, pela internet: as empresas disputam oferecendo o menor preço. É o jeito mais comum (e mais disputado) de comprar.",
+      original: "no diário: “pregão eletrônico nº …”" },
+    { termo: "Inexigibilidade",
+      def: "Contratação sem licitação porque só existe um fornecedor possível (ex.: serviço exclusivo). Exige justificativa detalhada.",
+      original: "no diário: “inexigibilidade de licitação”" },
+    { termo: "CNPJ",
+      def: "O “RG” da empresa. Serve para você conferir quem recebe o dinheiro e descobrir se a mesma empresa aparece muitas vezes.",
+      original: "14 dígitos no formato 00.000.000/0000-00" },
+    { termo: "Lei de Acesso à Informação (LAI)",
+      def: "Lei federal que obriga prefeituras a responder pedidos de qualquer pessoa em até 20 dias (prorrogável por mais 10).",
+      original: "Lei 12.527/2011 — a pergunta pronta deste painel usa este direito" },
+    { termo: "Teto da dispensa",
+      def: "Valor máximo que a prefeitura pode gastar sem licitação. Muda todo ano por decreto federal.",
+      original: "em 2026: R$ 65.492,11 (compras/serviços) e R$ 130.984,20 (obras)" }
+  ];
+
+  /* ---------- utilitários ---------- */
+  function el(tag, attrs, texto) {
+    const e = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  const mesDa = (data) => Number(data.slice(5, 7)) - 1;
+  const ehDispensa = (c) => (c.modalidade || "").includes("dispensa");
+
+  /* ---------- seletor ---------- */
+  const seletor = document.getElementById("seletor-municipio");
+  for (const [ibge, m] of Object.entries(D.municipios)) {
+    seletor.appendChild(el("option", { value: ibge }, `${m.nome} (${m.uf})`));
+  }
+  seletor.addEventListener("change", () => render(seletor.value));
+
+  /* ---------- KPIs ---------- */
+  function renderKpis(m) {
+    const total = m.contratacoes.reduce((s, c) => s + c.valor, 0);
+    const disp = m.contratacoes.filter(ehDispensa);
+    const totalDisp = disp.reduce((s, c) => s + c.valor, 0);
+    const kpis = [
+      ["Total contratado", fmtBRL.format(total), `${m.contratacoes.length} contratações no período`],
+      ["Sem disputa", fmtPct.format(total ? totalDisp / total : 0), `${disp.length} dispensas de licitação`],
+      ["Maior contrato", fmtBRL.format(Math.max(...m.contratacoes.map(c => c.valor))), "maior valor individual"],
+      ["Pontos de atenção", String(m.anomalias.length), "padrões que merecem pergunta"]
+    ];
+    const box = document.getElementById("kpis");
+    box.replaceChildren(...kpis.map(([dt, dd, nota]) => {
+      const div = el("div");
+      div.append(el("dt", null, dt));
+      const d = el("dd", null, dd);
+      d.append(el("span", { class: "kpi-nota" }, nota));
+      div.append(d);
+      return div;
+    }));
+  }
+
+  /* ---------- gráfico mensal (barras empilhadas) ---------- */
+  function renderMensal(m) {
+    const porMes = Array.from({ length: 12 }, () => ({ disputa: 0, dispensa: 0 }));
+    for (const c of m.contratacoes) {
+      const i = mesDa(c.data);
+      if (ehDispensa(c)) porMes[i].dispensa += c.valor; else porMes[i].disputa += c.valor;
+    }
+    const usados = porMes.map((v, i) => ({ ...v, i })).filter(v => v.disputa || v.dispensa);
+    const max = Math.max(...usados.map(v => v.disputa + v.dispensa));
+    const W = 640, H = 240, base = 200, topo = 20;
+    const passo = W / usados.length, larg = Math.min(56, passo * 0.62);
+    const esc = (v) => (max ? (base - topo) * (v / max) : 0);
+
+    const svg = [`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`];
+    svg.push(`<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="currentColor" stroke-opacity="0.25"/>`);
+    usados.forEach((v, k) => {
+      const x = passo * k + (passo - larg) / 2;
+      let y = base;
+      const hD = esc(v.disputa);
+      svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hD).toFixed(1)}" width="${larg}" height="${hD.toFixed(1)}" fill="var(--cor-disputa)" rx="2"><title>${MESES[v.i]}: ${fmtBRL.format(v.disputa)} com disputa</title></rect>`);
+      y -= hD;
+      const hS = esc(v.dispensa);
+      svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hS).toFixed(1)}" width="${larg}" height="${hS.toFixed(1)}" fill="var(--cor-dispensa)" rx="2"><title>${MESES[v.i]}: ${fmtBRL.format(v.dispensa)} sem disputa</title></rect>`);
+      svg.push(`<text class="rotulo-valor" x="${(x + larg / 2).toFixed(1)}" y="${(y - hS - 6).toFixed(1)}" text-anchor="middle">${fmtBRL.format(v.disputa + v.dispensa)}</text>`);
+      svg.push(`<text class="rotulo-eixo" x="${(x + larg / 2).toFixed(1)}" y="${base + 18}" text-anchor="middle">${MESES[v.i]}</text>`);
+    });
+    svg.push("</svg>");
+    document.getElementById("grafico-mensal").innerHTML = svg.join("");
+  }
+
+  /* ---------- fornecedores (barras horizontais) ---------- */
+  function renderFornecedores(m) {
+    const porForn = new Map();
+    for (const c of m.contratacoes) {
+      const k = `${c.fornecedor}|${c.cnpj}`;
+      porForn.set(k, (porForn.get(k) || 0) + c.valor);
+    }
+    const total = m.contratacoes.reduce((s, c) => s + c.valor, 0);
+    const lista = [...porForn.entries()]
+      .map(([k, v]) => ({ nome: k.split("|")[0], cnpj: k.split("|")[1], valor: v }))
+      .sort((a, b) => b.valor - a.valor)
+      .slice(0, 6);
+
+    const W = 640, alturaLinha = 52, rotuloW = 200, barraW = W - rotuloW - 90;
+    const max = lista[0] ? lista[0].valor : 1;
+    const svg = [`<svg viewBox="0 0 ${W} ${lista.length * alturaLinha + 10}" xmlns="http://www.w3.org/2000/svg">`];
+    lista.forEach((f, i) => {
+      const y = i * alturaLinha + 8;
+      const w = Math.max(2, barraW * (f.valor / max));
+      const concentrada = m.anomalias.some(a => a.tipo === "concentracao" && a.cnpj === f.cnpj);
+      const cor = concentrada ? "var(--cor-dispensa)" : "var(--cor-disputa)";
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${f.nome.length > 26 ? f.nome.slice(0, 25) + "…" : f.nome}</text>`);
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 31}" opacity="0.7">${f.cnpj}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="34" fill="${cor}" rx="3"><title>${f.nome}: ${fmtBRL.format(f.valor)} (${fmtPct.format(f.valor / total)} do total)</title></rect>`);
+      svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 22}">${fmtPct.format(f.valor / total)}</text>`);
+    });
+    svg.push("</svg>");
+    document.getElementById("grafico-fornecedores").innerHTML = svg.join("");
+
+    const conc = m.anomalias.find(a => a.tipo === "concentracao");
+    document.getElementById("nota-concentracao").textContent = conc
+      ? `Atenção: ${conc.fornecedor} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
+      : "";
+  }
+
+  /* ---------- dispensas vs teto legal ---------- */
+  function renderDispensas(m) {
+    const L = D.meta.limites_legais;
+    document.getElementById("limite-rotulo").textContent = L.rotulo;
+    const disp = m.contratacoes.filter(ehDispensa).sort((a, b) => a.valor - b.valor);
+    const box = document.getElementById("grafico-dispensas");
+    if (!disp.length) { box.textContent = "Nenhuma dispensa no período."; return; }
+
+    const W = 640, alturaLinha = 46, rotuloW = 210, areaW = W - rotuloW - 100;
+    const tetoMax = L.dispensa_obras;
+    const xTetoCompras = rotuloW + areaW * (L.dispensa_compras / tetoMax);
+    const xTetoObras = rotuloW + areaW; // coincide com o fim da régua
+    const svg = [`<svg viewBox="0 0 ${W} ${disp.length * alturaLinha + 46}" xmlns="http://www.w3.org/2000/svg">`];
+    // régua
+    svg.push(`<line x1="${rotuloW}" y1="${disp.length * alturaLinha + 14}" x2="${rotuloW + areaW}" y2="${disp.length * alturaLinha + 14}" stroke="currentColor" stroke-opacity="0.25"/>`);
+    // tetos
+    svg.push(`<line x1="${xTetoCompras.toFixed(1)}" y1="0" x2="${xTetoCompras.toFixed(1)}" y2="${disp.length * alturaLinha + 14}" stroke="var(--cor-teto)" stroke-width="2" stroke-dasharray="5 4"/>`);
+    svg.push(`<text class="rotulo-eixo" x="${(xTetoCompras - 4).toFixed(1)}" y="${disp.length * alturaLinha + 30}" text-anchor="end">teto compras ${fmtBRL.format(L.dispensa_compras)}</text>`);
+    svg.push(`<line x1="${xTetoObras.toFixed(1)}" y1="0" x2="${xTetoObras.toFixed(1)}" y2="${disp.length * alturaLinha + 14}" stroke="var(--cor-teto-obras)" stroke-width="2" stroke-dasharray="5 4"/>`);
+    svg.push(`<text class="rotulo-eixo" x="${xTetoObras.toFixed(1)}" y="${disp.length * alturaLinha + 30}" text-anchor="end">teto obras ${fmtBRL.format(L.dispensa_obras)}</text>`);
+    disp.forEach((c, i) => {
+      const y = i * alturaLinha + 12;
+      const w = Math.max(3, areaW * (c.valor / tetoMax));
+      const perto = c.valor >= L.dispensa_compras * 0.75;
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${c.objeto.length > 30 ? c.objeto.slice(0, 29) + "…" : c.objeto}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${c.objeto} — ${c.fornecedor}: ${fmtBRL.format(c.valor)}</title></rect>`);
+      svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 18}">${fmtBRL.format(c.valor)}</text>`);
+    });
+    svg.push("</svg>");
+    box.innerHTML = svg.join("");
+  }
+
+  /* ---------- pontos de atenção ---------- */
+  function renderAnomalias(m) {
+    const box = document.getElementById("lista-anomalias");
+    if (!m.anomalias.length) {
+      box.replaceChildren(el("p", { class: "secao-texto" },
+        `Nenhum padrão de atenção detectado em ${m.nome} neste período.`));
+      return;
+    }
+    box.replaceChildren(...m.anomalias.map((a, i) => {
+      const det = el("details", { class: "alerta" });
+      if (i === 0) det.setAttribute("open", "");
+      const sum = el("summary");
+      sum.append(el("span", { class: `etiqueta ${a.tipo}` },
+        a.tipo === "fracionamento" ? "Compra fatiada"
+        : a.tipo === "concentracao" ? "Um fornecedor só" : "Fora da média"));
+      const h3 = el("h3", null, a.fornecedor || "Padrão no município");
+      sum.append(h3);
+      const corpo = el("div", { class: "alerta-corpo" });
+      const valor = a.valor_total || a.valor || 0;
+      corpo.append(el("p", { class: "valor-mono" }, fmtBRL.format(valor) +
+        (a.n_contratacoes ? ` em ${a.n_contratacoes} contratações` : "")));
+      corpo.append(el("p", { class: "explicacao" }, EXPLICACOES[a.tipo] || ""));
+      const pq = el("div", { class: "pergunta-pronta" });
+      pq.append(el("p", null, `Pergunta pronta para a prefeitura: “${a.pergunta}”`));
+      const btn = el("button", { class: "botao-copiar", type: "button" }, "Copiar pergunta");
+      btn.addEventListener("click", async () => {
+        const texto = `${a.pergunta} (pedido baseado na Lei de Acesso à Informação, Lei 12.527/2011 — dados do diário oficial)`;
+        try {
+          await navigator.clipboard.writeText(texto);
+        } catch {
+          const ta = el("textarea"); ta.value = texto; document.body.appendChild(ta);
+          ta.select(); document.execCommand("copy"); ta.remove();
+        }
+        btn.textContent = "Copiado ✓";
+        btn.classList.add("copiado");
+        setTimeout(() => { btn.textContent = "Copiar pergunta"; btn.classList.remove("copiado"); }, 2200);
+      });
+      pq.append(btn);
+      corpo.append(pq);
+      det.append(sum, corpo);
+      return det;
+    }));
+  }
+
+  /* ---------- glossário ---------- */
+  function renderGlossario() {
+    const box = document.getElementById("glossario");
+    box.replaceChildren(...GLOSSARIO.map(g => {
+      const det = el("details");
+      const sum = el("summary", null, g.termo);
+      const def = el("div", { class: "termo-def" });
+      def.append(g.def, el("span", { class: "original" }, g.original));
+      det.append(sum, def);
+      return det;
+    }));
+  }
+
+  /* ---------- render principal ---------- */
+  function render(ibge) {
+    const m = D.municipios[ibge];
+    document.getElementById("periodo").textContent = `período: ${m.periodo}`;
+    renderKpis(m);
+    renderMensal(m);
+    renderFornecedores(m);
+    renderDispensas(m);
+    renderAnomalias(m);
+  }
+
+  renderGlossario();
+  render(seletor.value);
+})();

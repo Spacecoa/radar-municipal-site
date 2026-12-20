@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Gera dados.js do site a partir dos dados coletados pelo motor (radar-municipal).
+
+Lê os arquivos JSONL produzidos pelo pipeline do radar
+(radar-municipal/dados/contratacoes-<ibge>.jsonl) e as anomalias detectadas,
+e escreve o arquivo dados.js consumido pelo index.html.
+
+Uso:
+    python tools/gerar_dados.py /caminho/radar-municipal/dados [-o dados.js]
+
+Regra de ouro: o site mostra exatamente o que o motor coletou —
+este script só converte formato, nunca cria nem corrige número.
+"""
+import argparse
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+LIMITES = {
+    "rotulo": "Lei 14.133/2021, art. 75 (Decreto 12.807/2025)",
+    "dispensa_compras": 65_492.11,
+    "dispensa_obras": 130_984.20,
+}
+
+# Nomes/UF dos municípios do piloto — mesmo cadastro do motor.
+NOMES = {
+    "4106902": ("Curitiba", "PR"), "4105805": ("Colombo", "PR"),
+    "4125506": ("São José dos Pinhais", "PR"), "4101804": ("Araucária", "PR"),
+    "4104204": ("Campo Largo", "PR"), "4113700": ("Londrina", "PR"),
+    "4115200": ("Maringá", "PR"), "4128104": ("Umuarama", "PR"),
+    "4101408": ("Apucarana", "PR"), "4119905": ("Ponta Grossa", "PR"),
+    "4109401": ("Guarapuava", "PR"), "4104808": ("Cascavel", "PR"),
+    "4127700": ("Toledo", "PR"), "4108304": ("Foz do Iguaçu", "PR"),
+    "4118209": ("Paranaguá", "PR"),
+}
+
+
+def detectar_anomalias(contratacoes):
+    """Importa as regras do motor para garantir consistência com o WhatsApp/alertas."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "radar-municipal"))
+    from radar import anomalias  # noqa: E402
+    return anomalias.detectar(contratacoes)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dados", type=Path, help="pasta dados/ do radar-municipal")
+    ap.add_argument("-o", "--saida", type=Path, default=Path("dados.js"))
+    args = ap.parse_args()
+
+    municipios = {}
+    for arq in sorted(args.dados.glob("contratacoes-*.jsonl")):
+        ibge = arq.stem.split("-", 1)[1]
+        cs = [json.loads(l) for l in arq.read_text("utf-8").splitlines() if l]
+        nome, uf = NOMES.get(ibge, (ibge, "PR"))
+        datas = [c["data_diario"] for c in cs if c.get("data_diario")]
+        periodo = (f"{min(datas)[:7]} a {max(datas)[:7]}" if datas else "sem dados")
+        for c in cs:  # normaliza nomes de campos para o formato do site
+            c["data"] = c.pop("data_diario", "")
+        anomalias = []
+        for a in detectar_anomalias(cs):
+            a = dict(a)
+            forn = next((c["fornecedor"] for c in cs if c.get("cnpj") == a.get("cnpj")), None)
+            a["fornecedor"] = forn
+            anomalias.append(a)
+        municipios[ibge] = {"nome": nome, "uf": uf, "periodo": periodo,
+                            "contratacoes": cs, "anomalias": anomalias}
+
+    saida = {"meta": {"gerado_em": date.today().isoformat(),
+                      "fonte": "diários oficiais (piloto)",
+                      "limites_legais": LIMITES},
+             "municipios": municipios}
+    args.saida.write_text(
+        "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"
+        "window.RADAR_DADOS = " + json.dumps(saida, ensure_ascii=False, indent=2) + ";\n",
+        "utf-8")
+    print(f"{args.saida}: {len(municipios)} município(s)")
+
+
+if __name__ == "__main__":
+    main()
