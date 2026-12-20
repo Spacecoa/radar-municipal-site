@@ -65,12 +65,23 @@ def main():
     args = ap.parse_args()
 
     municipios = {}
-    for arq in sorted(args.dados.glob("contratacoes-*.jsonl")):
+    edicoes_globais = None
+    arquivos = sorted(args.dados.glob("contratacoes-*.jsonl"))
+    for arq in arquivos:
         ibge = arq.stem.split("-", 1)[1]
         cs = [json.loads(l) for l in arq.read_text("utf-8").splitlines() if l]
         nome, uf = NOMES.get(ibge, (ibge, "PR"))
         datas = [c["data_diario"] for c in cs if c.get("data_diario")]
         periodo = (f"{min(datas)[:7]} a {max(datas)[:7]}" if datas else "sem dados")
+        cobertura_path = args.dados / f"cobertura-{ibge}.json"
+        cobertura = (json.loads(cobertura_path.read_text("utf-8"))
+                     if cobertura_path.exists() else None)
+        if cobertura:
+            periodo = f"{cobertura['primeira_data']} a {cobertura['ultima_data']}"
+            if edicoes_globais is None:
+                edicoes_globais = cobertura.get("edicoes") or []
+            if cobertura.get("edicoes") == edicoes_globais:
+                cobertura = {k: v for k, v in cobertura.items() if k != "edicoes"}
         for c in cs:  # normaliza nomes de campos para o formato do site
             c["data"] = c.pop("data_diario", "")
         anomalias = []
@@ -82,11 +93,20 @@ def main():
             a["fornecedor"] = forn  # None -> site mostra "Fornecedor não identificado"
             anomalias.append(a)
         municipios[ibge] = {"nome": nome, "uf": uf, "periodo": periodo,
-                            "contratacoes": cs, "anomalias": anomalias}
+                            "contratacoes": cs, "anomalias": anomalias,
+                            "cobertura": cobertura}
 
+    geral_path = args.dados / "cobertura-geral.json"
+    geral = json.loads(geral_path.read_text("utf-8")) if geral_path.exists() else {}
+    fonte = "diários oficiais (piloto)"
+    if geral:
+        fonte = (f"Diário Oficial dos Municípios do Paraná (AMP), "
+                 f"{geral['edicoes_pesquisadas']} edições de "
+                 f"{geral['primeira_data']} a {geral['ultima_data']}")
     saida = {"meta": {"gerado_em": date.today().isoformat(),
-                      "fonte": "diários oficiais (piloto)",
-                      "limites_legais": LIMITES},
+                      "fonte": fonte,
+                      "limites_legais": LIMITES,
+                      "edicoes": edicoes_globais or []},
              "municipios": municipios}
     args.saida.write_text(
         "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"

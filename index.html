@@ -44,7 +44,7 @@
     <h1>O dinheiro da sua prefeitura,<br><em>traduzido</em>.</h1>
     <p class="abertura-texto">Toda prefeitura publica suas compras e contratos no diário oficial —
     um documento público, mas escrito em burocratês. O Radar Municipal lê esses diários
-    por você e responde em linguagem simples: <strong>quanto foi gasto, com quem,
+    por você e responde em linguagem simples: <strong>quanto foi contratado, com quem,
     e o que merece pergunta</strong>.</p>
   </section>
 
@@ -56,21 +56,21 @@
 
   <!-- Gráfico mensal -->
   <section aria-labelledby="titulo-mensal">
-    <h2 id="titulo-mensal" class="secao-titulo">Quando o dinheiro saiu</h2>
-    <p class="secao-texto">Cada barra é um mês. As cores mostram se a compra passou por
-    <strong>disputa pública</strong> (pregão) ou foi feita <strong>direto, por dispensa</strong>.</p>
+    <h2 id="titulo-mensal" class="secao-titulo">Quando as contratações foram publicadas</h2>
+    <p class="secao-texto">Cada barra é um mês de publicação. As cores mostram se a compra passou por
+    <strong>disputa pública</strong> (pregão) ou foi feita <strong>direto, sem disputa</strong>.</p>
     <div class="grafico" id="grafico-mensal" role="img" aria-label="Gráfico de barras com o gasto mensal por tipo de contratação"></div>
     <ul class="legenda">
       <li><span class="cor cor-disputa"></span>Com disputa (pregão)</li>
-      <li><span class="cor cor-dispensa"></span>Sem disputa (dispensa)</li>
+      <li><span class="cor cor-dispensa"></span>Sem disputa (dispensa, inexigibilidade etc.)</li>
     </ul>
   </section>
 
   <!-- Fornecedores -->
   <section aria-labelledby="titulo-fornecedores">
-    <h2 id="titulo-fornecedores" class="secao-titulo">Quem recebeu</h2>
-    <p class="secao-texto">Fornecedores ordenados pelo total recebido no período.
-    A faixa mostra a fatia de cada um no gasto total.</p>
+    <h2 id="titulo-fornecedores" class="secao-titulo">Quem consta como contratado ou vencedor</h2>
+    <p class="secao-texto">Fornecedores identificados nos atos, ordenados pelo valor publicado.
+    A faixa mostra a fatia de cada um no total do período.</p>
     <div class="grafico" id="grafico-fornecedores"></div>
     <p class="secao-nota" id="nota-concentracao"></p>
   </section>
@@ -117,6 +117,7 @@
       <li><strong>Traduz para você</strong> — e sugere a pergunta que cabe na Lei de Acesso
       à Informação.</li>
     </ol>
+    <div id="cobertura" hidden></div>
     <p class="secao-texto">Os limites legais são reajustados todo ano por decreto federal e
     atualizados no painel todo mês de janeiro. Se uma fonte falha, o município é marcado
     para revisão — <strong>o radar nunca inventa dado</strong>.</p>

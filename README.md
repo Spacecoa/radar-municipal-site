@@ -4,19 +4,18 @@
 
 **O dinheiro da sua prefeitura, traduzido.**
 
-Painel web que mostra os gastos municipais em linguagem simples: quanto foi
-gasto, com quem, e o que merece pergunta. Projeto **independente**, pensado
-para a população em geral — ninguém precisa entender de licitação para
+Painel web que mostra contratações municipais publicadas em linguagem simples:
+quanto foi contratado, com quem, e o que merece pergunta. Projeto **independente**,
+pensado para a população em geral — ninguém precisa entender de licitação para
 fiscalizar.
 
 ## O que o painel mostra
 
-- **Retrato do período** — total contratado, fatia sem disputa, maior contrato,
-  pontos de atenção.
-- **Quando o dinheiro saiu** — gasto mês a mês, separando o que teve disputa
-  pública do que saiu por dispensa.
-- **Quem recebeu** — fornecedores em ordem de faturamento, com a fatia de cada
-  um no total.
+- **Retrato do período** — total em atos conclusivos, fatia sem disputa, maior
+  contrato e pontos de atenção.
+- **Publicação mês a mês** — separando disputa pública de contratação direta.
+- **Contratados e vencedores** — fornecedores identificados, sem agrupar atos
+  desconhecidos como se fossem uma única empresa.
 - **As dispensas, uma a uma** — cada dispensa comparada ao teto legal
   (Lei 14.133/2021, art. 75 — valores atualizados todo janeiro).
 - **Pontos de atenção** — padrões que merecem pergunta (nunca acusação), com a
@@ -39,16 +38,22 @@ A conversão é feita por `tools/gerar_dados.py`:
 python tools/gerar_dados.py /caminho/radar-municipal/dados -o dados.js
 ```
 
-Enquanto o piloto não acumula histórico, o `dados.js` traz **exemplos fictícios
-claramente sinalizados** no topo da página. O radar nunca inventa dado.
+O painel publica o primeiro histórico real: **30 edições da AMP, de 06/11/2026
+a 18/12/2026**, com seções próprias dos três municípios em todas elas. Foram
+aceitos 11 atos conclusivos de Colombo e 4 de Paranaguá. Umuarama aparece com
+zero registros porque os atos encontrados não passaram nos critérios conclusivos;
+isso **não significa ausência de gastos**. Cada município oferece os links das
+30 edições para conferência.
 
-**Política para dados reais:** a primeira coleta real já foi validada
-(edição 3681 de 18/12/2026 da AMP, para Colombo, Paranaguá e Umuarama), mas
-um único dia rende poucas contratações por município — publicar isso como
-"retrato do período" induziria erro. O painel troca para dados reais quando o
-piloto acumular histórico suficiente (sugestão: ≥30 dias de coleta); a faixa
-de origem muda automaticamente de amarelo (demonstração) para verde (real)
-conforme o campo `meta.fonte` do `dados.js`.
+A extração conservadora da AMP aceita somente extratos, resumos de contrato e
+homologações com valor explícito. Editais, autorizações, justificativas, erratas,
+aditivos, apostilamentos e atas de registro de preços não entram como gasto.
+Os valores representam **atos publicados, não pagamentos executados**.
+
+Arquivos opcionais `cobertura-geral.json` e `cobertura-<ibge>.json`, na pasta de
+dados do motor, alimentam o período, a contagem de edições e os links das fontes.
+A faixa de origem muda automaticamente de amarelo (demonstração) para verde
+(real) conforme `meta.fonte`. O radar nunca inventa dado.
 
 ## Rodar localmente
 

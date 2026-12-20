@@ -228,6 +228,24 @@ section { padding: 2.5rem 0 1rem; }
 /* ---------- metodologia ---------- */
 .passos { padding-left: 1.3rem; max-width: 44rem; }
 .passos li { margin-bottom: 0.7rem; }
+#cobertura {
+  margin: 2rem 0; padding-top: 1.4rem; max-width: 52rem;
+  border-top: 2px solid var(--tinta);
+}
+#cobertura[hidden] { display: none; }
+.cobertura-resumo { font-weight: 700; }
+.cobertura-metodo { color: var(--texto-2); font-size: 0.92rem; }
+.edicoes-oficiais { margin-top: 1rem; border-top: 1px dashed var(--linha); }
+.edicoes-oficiais summary {
+  min-height: 44px; padding: 0.8rem 0; cursor: pointer; font-weight: 700;
+}
+.edicoes-oficiais summary:focus-visible { outline: 3px solid var(--salmao); outline-offset: 2px; }
+.lista-edicoes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1.2rem; max-height: 20rem; overflow-y: auto; padding: 0.3rem 0 1rem;
+}
+.lista-edicoes a { font-family: var(--mono); font-size: 0.82rem; overflow-wrap: anywhere; }
+@media (max-width: 36rem) { .lista-edicoes { grid-template-columns: 1fr; } }
 
 /* ---------- rodapé ---------- */
 .rodape {

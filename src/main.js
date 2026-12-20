@@ -55,6 +55,15 @@
     return m ? Number(m[1]) - 1 : -1;
   };
   const ehDispensa = (c) => (c.modalidade || "").includes("dispensa");
+  const ehDireta = (c) => /dispensa|inexigibilidade|adesão|carona/.test(c.modalidade || "");
+  const dataBR = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || "data não informada");
+  };
+  const periodoBR = (p) => {
+    const partes = (p || "").split(" a ");
+    return partes.length === 2 ? `${dataBR(partes[0])} a ${dataBR(partes[1])}` : (p || "não informado");
+  };
   const nomeForn = (c) => c.fornecedor || "Fornecedor não identificado";
   const objetoDe = (c) => c.objeto || "Objeto não informado";
   const esc = (v) => String(v).replace(/[&<>"']/g, ch => ({
@@ -72,11 +81,13 @@
   function renderKpis(m) {
     const cs = m.contratacoes || [];
     const total = cs.reduce((s, c) => s + (c.valor || 0), 0);
-    const disp = cs.filter(ehDispensa);
-    const totalDisp = disp.reduce((s, c) => s + (c.valor || 0), 0);
+    const diretas = cs.filter(ehDireta);
+    const totalDiretas = diretas.reduce((s, c) => s + (c.valor || 0), 0);
     const kpis = [
-      ["Total contratado", fmtBRL.format(total), `${cs.length} contratações no período`],
-      ["Sem disputa", fmtPct.format(total ? totalDisp / total : 0), `${disp.length} dispensas de licitação`],
+      ["Total em atos conclusivos", fmtBRL.format(total),
+       `${cs.length} ${cs.length === 1 ? "registro" : "registros"} no período`],
+      ["Sem disputa", fmtPct.format(total ? totalDiretas / total : 0),
+       `${diretas.length} ${diretas.length === 1 ? "contratação direta" : "contratações diretas"}`],
       ["Maior contrato", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
       ["Pontos de atenção", String(m.anomalias.length), "padrões que merecem pergunta"]
     ];
@@ -97,7 +108,7 @@
     for (const c of m.contratacoes) {
       const i = mesDa(c.data);
       if (i < 0) continue; // data ausente/inválida: fora do gráfico, nunca quebra
-      if (ehDispensa(c)) porMes[i].dispensa += c.valor || 0;
+      if (ehDireta(c)) porMes[i].dispensa += c.valor || 0;
       else porMes[i].disputa += c.valor || 0;
     }
     const usados = porMes.map((v, i) => ({ ...v, i })).filter(v => v.disputa || v.dispensa);
@@ -130,13 +141,18 @@
   /* ---------- fornecedores (barras horizontais) ---------- */
   function renderFornecedores(m) {
     const porForn = new Map();
-    for (const c of m.contratacoes) {
-      const k = `${nomeForn(c)}|${c.cnpj || "CNPJ não extraído"}`;
-      porForn.set(k, (porForn.get(k) || 0) + (c.valor || 0));
-    }
+    m.contratacoes.forEach((c, i) => {
+      // Sem CNPJ/nome, cada ato fica separado: desconhecidos não formam uma empresa fictícia.
+      const chave = c.cnpj || (c.fornecedor ? `nome:${c.fornecedor}` :
+        `ato:${c.identificador_ato || i}`);
+      const atual = porForn.get(chave) || {
+        nome: nomeForn(c), cnpj: c.cnpj || "CNPJ não extraído", valor: 0
+      };
+      atual.valor += c.valor || 0;
+      porForn.set(chave, atual);
+    });
     const total = m.contratacoes.reduce((s, c) => s + (c.valor || 0), 0);
-    const lista = [...porForn.entries()]
-      .map(([k, v]) => ({ nome: k.split("|")[0], cnpj: k.split("|")[1], valor: v }))
+    const lista = [...porForn.values()]
       .sort((a, b) => b.valor - a.valor)
       .slice(0, 6);
     if (!lista.length) {
@@ -264,6 +280,36 @@
     }));
   }
 
+  /* ---------- cobertura e fontes oficiais ---------- */
+  function renderCobertura(m) {
+    const box = document.getElementById("cobertura");
+    const cob = m.cobertura;
+    box.replaceChildren();
+    if (!cob) { box.hidden = true; return; }
+    box.hidden = false;
+    box.append(el("p", { class: "cobertura-resumo" },
+      `${cob.edicoes_pesquisadas} edições oficiais pesquisadas, de ` +
+      `${dataBR(cob.primeira_data)} a ${dataBR(cob.ultima_data)}. ` +
+      `${cob.edicoes_com_secao} têm seção própria deste município.`));
+    box.append(el("p", { class: "cobertura-metodo" },
+      `${cob.registros_conclusivos} atos conclusivos entraram no painel. ${cob.metodo}`));
+    if (!m.contratacoes.length) {
+      box.append(el("p", { class: "secao-texto" },
+        "Nenhum ato conclusivo foi identificado com esses critérios. " +
+        "Isso não significa ausência de gastos: as edições abaixo continuam disponíveis para consulta."));
+    }
+    const det = el("details", { class: "edicoes-oficiais" });
+    const edicoes = cob.edicoes || D.meta.edicoes || [];
+    det.append(el("summary", null, `Conferir as ${edicoes.length} edições na fonte oficial`));
+    const lista = el("div", { class: "lista-edicoes" });
+    for (const e of edicoes) {
+      lista.append(el("a", { href: e.url, target: "_blank", rel: "noopener" },
+        `Edição ${e.edicao} — ${dataBR(e.data)}`));
+    }
+    det.append(lista);
+    box.append(det);
+  }
+
   /* ---------- render principal ---------- */
   function render(ibge) {
     const bruto = D.municipios[ibge];
@@ -280,12 +326,13 @@
       contratacoes,
       anomalias: Array.isArray(bruto.anomalias) ? bruto.anomalias : []
     };
-    document.getElementById("periodo").textContent = `período: ${m.periodo}`;
+    document.getElementById("periodo").textContent = `período: ${periodoBR(m.periodo)}`;
     renderKpis(m);
     renderMensal(m);
     renderFornecedores(m);
     renderDispensas(m);
     renderAnomalias(m);
+    renderCobertura(m);
   }
 
   renderGlossario();
@@ -293,7 +340,8 @@
   const aviso = document.getElementById("aviso-demo");
   if (D.meta.fonte !== "demonstração") {
     aviso.style.background = "var(--savia)";
-    aviso.textContent = `Dados reais — ${D.meta.fonte}. Gerado em ${D.meta.gerado_em}. ` +
+    aviso.textContent = `Dados reais — ${D.meta.fonte}. Gerado em ${dataBR(D.meta.gerado_em)}. ` +
+      "Valores de atos conclusivos, não de pagamentos executados. " +
       "Ponto de atenção é pergunta, nunca acusação. O radar nunca inventa dado.";
   }
   render(seletor.value);
