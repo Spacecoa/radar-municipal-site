@@ -12,8 +12,11 @@ Regra de ouro: o site mostra exatamente o que o motor coletou —
 este script só converte formato, nunca cria nem corrige número.
 """
 import argparse
+import base64
+import gzip
 import json
 import sys
+import textwrap
 from datetime import date
 from pathlib import Path
 
@@ -122,10 +125,36 @@ def main():
                       "limites_legais": LIMITES,
                       "edicoes": edicoes_globais or []},
              "municipios": municipios}
-    args.saida.write_text(
+    payload = (
         "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"
         "window.RADAR_DADOS = " + json.dumps(
-            saida, ensure_ascii=False, separators=(",", ":")) + ";\n",
+            saida, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    ).encode("utf-8")
+    compactado = gzip.compress(payload, compresslevel=9, mtime=0)
+    b64 = "\n".join(textwrap.wrap(
+        base64.b64encode(compactado).decode("ascii"), 76))
+    args.saida.write_text(
+        "/* Gerado por tools/gerar_dados.py — não editar à mão.\n"
+        "   JSON oficial em gzip/base64; descompressão nativa, sem CDN. */\n"
+        "window.RADAR_DADOS_PROMESSA = (async () => {\n"
+        "  const aviso = document.getElementById(\"aviso-demo\");\n"
+        "  if (aviso) aviso.textContent = \"Carregando dados oficiais…\";\n"
+        "  if (typeof DecompressionStream !== \"function\") {\n"
+        "    throw new Error(\"Descompressão nativa indisponível\");\n"
+        "  }\n"
+        f"  const b64 = `{b64}`;\n"
+        "  const binario = atob(b64.replace(/\\s/g, \"\"));\n"
+        "  const bytes = new Uint8Array(binario.length);\n"
+        "  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);\n"
+        "  const fluxo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(\"gzip\"));\n"
+        "  const texto = await new Response(fluxo).text();\n"
+        "  const inicio = texto.indexOf(\"{\"), fim = texto.lastIndexOf(\"};\");\n"
+        "  if (inicio < 0 || fim < inicio) throw new Error(\"Formato de dados inválido\");\n"
+        "  const dados = JSON.parse(texto.slice(inicio, fim + 1));\n"
+        "  if (!dados.municipios) throw new Error(\"Dados municipais ausentes\");\n"
+        "  window.RADAR_DADOS = dados;\n"
+        "  return dados;\n"
+        "})();\n",
         "utf-8")
     print(f"{args.saida}: {len(municipios)} município(s)")
 

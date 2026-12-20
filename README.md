@@ -66,6 +66,10 @@ Arquivos opcionais `cobertura-geral.json` e `cobertura-<ibge>.json`, na pasta de
 dados do motor, alimentam o período, a contagem de edições e os links das fontes.
 O site conserva os campos de edição que efetivamente apresenta; hashes SHA-256,
 URLs de TXT e demais metadados de integridade permanecem completos no motor.
+Para reduzir o tráfego em conexões lentas, o JSON de `dados.js` é comprimido em
+gzip/base64 e descomprimido pela API nativa `DecompressionStream`, sem CDN,
+biblioteca externa ou requisição adicional. O gerador reproduz integralmente o
+arquivo, e o painel informa quando o navegador não oferece esse recurso.
 A faixa de origem muda automaticamente de amarelo (demonstração) para verde
 (real) conforme `meta.fonte`. O radar nunca inventa dado.
 

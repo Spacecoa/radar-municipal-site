@@ -1,10 +1,10 @@
 /* Radar Municipal — renderização dos dados (vanilla JS, sem dependências).
- * Lê window.RADAR_DADOS (dados.js) e desenha KPIs, gráficos SVG e acordeões.
+ * Lê window.RADAR_DADOS ou aguarda sua descompressão assíncrona em dados.js.
  */
 (function () {
   "use strict";
 
-  const D = window.RADAR_DADOS;
+  function iniciar(D) {
   if (!D || !D.municipios) {
     document.getElementById("aviso-demo").textContent =
       "Dados indisponíveis. Recarregue a página ou consulte o repositório do projeto.";
@@ -411,4 +411,15 @@
       renderDispensas(m);
     }, 80);
   });
+  }
+
+  const falhaDados = () => {
+    document.getElementById("aviso-demo").textContent =
+      "Não foi possível abrir os dados. Atualize o navegador ou consulte as fontes no repositório do projeto.";
+  };
+  if (window.RADAR_DADOS_PROMESSA) {
+    window.RADAR_DADOS_PROMESSA.then(iniciar).catch(falhaDados);
+  } else {
+    iniciar(window.RADAR_DADOS);
+  }
 })();
