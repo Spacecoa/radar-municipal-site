@@ -39,8 +39,16 @@ A conversão é feita por `tools/gerar_dados.py`:
 python tools/gerar_dados.py /caminho/radar-municipal/dados -o dados.js
 ```
 
-Enquanto o piloto não começa, o `dados.js` traz **exemplos fictícios
+Enquanto o piloto não acumula histórico, o `dados.js` traz **exemplos fictícios
 claramente sinalizados** no topo da página. O radar nunca inventa dado.
+
+**Política para dados reais:** a primeira coleta real já foi validada
+(edição 3681 de 18/12/2026 da AMP, para Colombo, Paranaguá e Umuarama), mas
+um único dia rende poucas contratações por município — publicar isso como
+"retrato do período" induziria erro. O painel troca para dados reais quando o
+piloto acumular histórico suficiente (sugestão: ≥30 dias de coleta); a faixa
+de origem muda automaticamente de amarelo (demonstração) para verde (real)
+conforme o campo `meta.fonte` do `dados.js`.
 
 ## Rodar localmente
 
