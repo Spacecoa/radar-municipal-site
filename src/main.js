@@ -14,6 +14,7 @@
                  "jul", "ago", "set", "out", "nov", "dez"];
 
   const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const fmtBRLCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 0 });
   const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
 
   const EXPLICACOES = {
@@ -66,6 +67,10 @@
   };
   const nomeForn = (c) => c.fornecedor || "Fornecedor não identificado";
   const objetoDe = (c) => c.objeto || "Objeto não informado";
+  const larguraGrafico = (id) => {
+    const disponivel = document.getElementById(id).clientWidth;
+    return Math.max(280, Math.min(640, Math.round(disponivel || 640)));
+  };
   const esc = (v) => String(v).replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[ch]);
@@ -88,7 +93,7 @@
        `${cs.length} ${cs.length === 1 ? "registro" : "registros"} no período`],
       ["Sem disputa", fmtPct.format(total ? totalDiretas / total : 0),
        `${diretas.length} ${diretas.length === 1 ? "contratação direta" : "contratações diretas"}`],
-      ["Maior contrato", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
+      ["Maior ato publicado", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
       ["Pontos de atenção", String(m.anomalias.length), "padrões que merecem pergunta"]
     ];
     const box = document.getElementById("kpis");
@@ -117,22 +122,33 @@
       return;
     }
     const max = Math.max(...usados.map(v => v.disputa + v.dispensa));
-    const W = 640, H = 240, base = 200, topo = 20;
-    const passo = W / usados.length, larg = Math.min(56, passo * 0.62);
+    const W = larguraGrafico("grafico-mensal"), compacto = W < 480;
+    const H = compacto ? 290 : 240, base = compacto ? 240 : 200;
+    const topo = compacto ? 70 : 20, margem = compacto ? 28 : 48;
+    const passo = (W - 2 * margem) / usados.length, larg = Math.min(56, passo * 0.62);
     const esc = (v) => (max ? (base - topo) * (v / max) : 0);
 
     const svg = [`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`];
     svg.push(`<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="currentColor" stroke-opacity="0.25"/>`);
     usados.forEach((v, k) => {
-      const x = passo * k + (passo - larg) / 2;
+      const x = margem + passo * k + (passo - larg) / 2;
       let y = base;
       const hD = esc(v.disputa);
       svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hD).toFixed(1)}" width="${larg}" height="${hD.toFixed(1)}" fill="var(--cor-disputa)" rx="2"><title>${MESES[v.i]}: ${fmtBRL.format(v.disputa)} com disputa</title></rect>`);
       y -= hD;
       const hS = esc(v.dispensa);
       svg.push(`<rect x="${x.toFixed(1)}" y="${(y - hS).toFixed(1)}" width="${larg}" height="${hS.toFixed(1)}" fill="var(--cor-dispensa)" rx="3"><title>${MESES[v.i]}: ${fmtBRL.format(v.dispensa)} sem disputa</title></rect>`);
-      svg.push(`<text class="rotulo-valor" x="${(x + larg / 2).toFixed(1)}" y="${(y - hS - 6).toFixed(1)}" text-anchor="middle">${fmtBRL.format(v.disputa + v.dispensa)}</text>`);
-      svg.push(`<text class="rotulo-eixo" x="${(x + larg / 2).toFixed(1)}" y="${base + 18}" text-anchor="middle">${MESES[v.i]}</text>`);
+      const cx = x + larg / 2;
+      const yRotulo = Math.max(compacto ? 72 : 12, y - hS - 6 - (k % 2) * 10);
+      const valorRotulo = fmtBRLCurto.format(v.disputa + v.dispensa);
+      if (compacto) {
+        const angulo = k < usados.length / 2 ? -55 : 55;
+        const ancora = angulo < 0 ? "start" : "end";
+        svg.push(`<text class="rotulo-valor" x="${cx.toFixed(1)}" y="${yRotulo.toFixed(1)}" text-anchor="${ancora}" transform="rotate(${angulo} ${cx.toFixed(1)} ${yRotulo.toFixed(1)})">${valorRotulo}</text>`);
+      } else {
+        svg.push(`<text class="rotulo-valor" x="${cx.toFixed(1)}" y="${yRotulo.toFixed(1)}" text-anchor="middle">${valorRotulo}</text>`);
+      }
+      svg.push(`<text class="rotulo-eixo" x="${cx.toFixed(1)}" y="${base + 18}" text-anchor="middle">${MESES[v.i]}</text>`);
     });
     svg.push("</svg>");
     document.getElementById("grafico-mensal").innerHTML = svg.join("");
@@ -146,7 +162,8 @@
       const chave = c.cnpj || (c.fornecedor ? `nome:${c.fornecedor}` :
         `ato:${c.identificador_ato || i}`);
       const atual = porForn.get(chave) || {
-        nome: nomeForn(c), cnpj: c.cnpj || "CNPJ não extraído", valor: 0
+        nome: nomeForn(c), cnpj: c.cnpj || "CNPJ não extraído",
+        cnpj_valido: c.cnpj_valido, valor: 0
       };
       atual.valor += c.valor || 0;
       porForn.set(chave, atual);
@@ -161,7 +178,9 @@
       return;
     }
 
-    const W = 640, alturaLinha = 52, rotuloW = 200, barraW = W - rotuloW - 90;
+    const W = larguraGrafico("grafico-fornecedores"), compacto = W < 480;
+    const alturaLinha = 52, rotuloW = compacto ? Math.round(W * 0.39) : 200;
+    const barraW = W - rotuloW - (compacto ? 55 : 90);
     const max = lista[0] && lista[0].valor > 0 ? lista[0].valor : 1;
     const svg = [`<svg viewBox="0 0 ${W} ${lista.length * alturaLinha + 10}" xmlns="http://www.w3.org/2000/svg">`];
     lista.forEach((f, i) => {
@@ -170,8 +189,11 @@
       const concentrada = m.anomalias.some(a => a.tipo === "concentracao" && a.cnpj === f.cnpj);
       const cor = concentrada ? "var(--cor-dispensa)" : "var(--cor-disputa)";
       const participacao = total ? f.valor / total : 0;
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${esc(f.nome.length > 26 ? f.nome.slice(0, 25) + "…" : f.nome)}</text>`);
-      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 31}" opacity="0.7">${esc(f.cnpj)}</text>`);
+      const nomeCurto = f.nome.length > (compacto ? 19 : 26)
+        ? f.nome.slice(0, compacto ? 18 : 25) + "…" : f.nome;
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${esc(nomeCurto)}</text>`);
+      const cnpjRotulo = f.cnpj + (f.cnpj_valido === false ? " *" : "");
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 31}" opacity="0.7">${esc(cnpjRotulo)}</text>`);
       svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="34" fill="${cor}" rx="3"><title>${esc(f.nome)}: ${fmtBRL.format(f.valor)} (${fmtPct.format(participacao)} do total)</title></rect>`);
       svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 22}">${fmtPct.format(participacao)}</text>`);
     });
@@ -179,11 +201,15 @@
     document.getElementById("grafico-fornecedores").innerHTML = svg.join("");
 
     const conc = m.anomalias.find(a => a.tipo === "concentracao");
-    document.getElementById("nota-concentracao").textContent = conc
-      ? Number.isFinite(conc.participacao)
-        ? `Atenção: ${conc.fornecedor || "um único fornecedor"} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
-        : "Atenção: há um padrão de concentração a verificar no período."
-      : "";
+    const notas = [];
+    if (conc) notas.push(Number.isFinite(conc.participacao)
+      ? `Atenção: ${conc.fornecedor || "um único fornecedor"} responde por ${fmtPct.format(conc.participacao)} do gasto do período.`
+      : "Atenção: há um padrão de concentração a verificar no período.");
+    const invalidos = m.contratacoes.filter(c => c.cnpj && c.cnpj_valido === false).length;
+    if (invalidos) notas.push((invalidos === 1
+      ? "Há 1 CNPJ com dígito verificador inconsistente" : `Há ${invalidos} CNPJs com dígito verificador inconsistente`) +
+      " no texto da fonte. O dado foi preservado sem correção por suposição; consulte o documento oficial.");
+    document.getElementById("nota-concentracao").textContent = notas.join(" ");
   }
 
   /* ---------- dispensas vs teto legal ---------- */
@@ -194,24 +220,29 @@
     const box = document.getElementById("grafico-dispensas");
     if (!disp.length) { box.textContent = "Nenhuma dispensa no período."; return; }
 
-    const W = 640, alturaLinha = 46, rotuloW = 210, areaW = W - rotuloW - 100;
-    const tetoMax = L.dispensa_obras;
-    const xTetoCompras = rotuloW + areaW * (L.dispensa_compras / tetoMax);
-    const xTetoObras = rotuloW + areaW; // coincide com o fim da régua
-    const svg = [`<svg viewBox="0 0 ${W} ${disp.length * alturaLinha + 46}" xmlns="http://www.w3.org/2000/svg">`];
+    const W = larguraGrafico("grafico-dispensas"), compacto = W < 480;
+    const alturaLinha = 46, rotuloW = compacto ? 105 : 210;
+    const areaW = W - rotuloW - 100;
+    const maiorValor = Math.max(L.dispensa_obras, ...disp.map(c => c.valor || 0));
+    const escalaMax = maiorValor * 1.15; // reserva espaço para o rótulo do maior valor
+    const xTetoCompras = rotuloW + areaW * (L.dispensa_compras / escalaMax);
+    const xTetoObras = rotuloW + areaW * (L.dispensa_obras / escalaMax);
+    const alturaSvg = disp.length * alturaLinha + 72;
+    const svg = [`<svg viewBox="0 0 ${W} ${alturaSvg}" xmlns="http://www.w3.org/2000/svg">`];
     // régua
     svg.push(`<line x1="${rotuloW}" y1="${disp.length * alturaLinha + 14}" x2="${rotuloW + areaW}" y2="${disp.length * alturaLinha + 14}" stroke="currentColor" stroke-opacity="0.25"/>`);
     // tetos
     svg.push(`<line x1="${xTetoCompras.toFixed(1)}" y1="0" x2="${xTetoCompras.toFixed(1)}" y2="${disp.length * alturaLinha + 14}" stroke="var(--cor-teto)" stroke-width="2" stroke-dasharray="5 4"/>`);
-    svg.push(`<text class="rotulo-eixo" x="${(xTetoCompras - 4).toFixed(1)}" y="${disp.length * alturaLinha + 30}" text-anchor="end">teto compras ${fmtBRL.format(L.dispensa_compras)}</text>`);
+    svg.push(`<text class="rotulo-eixo" x="${compacto ? 0 : (xTetoCompras - 4).toFixed(1)}" y="${disp.length * alturaLinha + 30}" text-anchor="${compacto ? "start" : "end"}">teto compras ${fmtBRL.format(L.dispensa_compras)}</text>`);
     svg.push(`<line x1="${xTetoObras.toFixed(1)}" y1="0" x2="${xTetoObras.toFixed(1)}" y2="${disp.length * alturaLinha + 14}" stroke="var(--cor-teto-obras)" stroke-width="2" stroke-dasharray="5 4"/>`);
-    svg.push(`<text class="rotulo-eixo" x="${xTetoObras.toFixed(1)}" y="${disp.length * alturaLinha + 30}" text-anchor="end">teto obras ${fmtBRL.format(L.dispensa_obras)}</text>`);
+    svg.push(`<text class="rotulo-eixo" x="${compacto ? W : xTetoObras.toFixed(1)}" y="${disp.length * alturaLinha + 48}" text-anchor="${compacto ? "end" : "start"}">teto obras ${fmtBRL.format(L.dispensa_obras)}</text>`);
     disp.forEach((c, i) => {
       const y = i * alturaLinha + 12;
-      const w = Math.max(3, areaW * (c.valor / tetoMax));
+      const w = Math.max(3, areaW * (c.valor / escalaMax));
       const perto = c.valor >= L.dispensa_compras * 0.75;
       const objeto = objetoDe(c);
-      const objetoCurto = objeto.length > 30 ? objeto.slice(0, 29) + "…" : objeto;
+      const limiteObjeto = compacto ? 17 : 30;
+      const objetoCurto = objeto.length > limiteObjeto ? objeto.slice(0, limiteObjeto - 1) + "…" : objeto;
       svg.push(`<text class="rotulo-eixo" x="0" y="${y + 16}">${esc(objetoCurto)}</text>`);
       svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="26" fill="${perto ? "var(--cor-dispensa)" : "var(--cor-disputa)"}" rx="3"><title>${esc(objeto)} — ${esc(nomeForn(c))}: ${fmtBRL.format(c.valor)}</title></rect>`);
       svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 18}">${fmtBRL.format(c.valor)}</text>`);
@@ -287,24 +318,46 @@
     box.replaceChildren();
     if (!cob) { box.hidden = true; return; }
     box.hidden = false;
-    box.append(el("p", { class: "cobertura-resumo" },
-      `${cob.edicoes_pesquisadas} edições oficiais pesquisadas, de ` +
-      `${dataBR(cob.primeira_data)} a ${dataBR(cob.ultima_data)}. ` +
-      `${cob.edicoes_com_secao} têm seção própria deste município.`));
+    const anual = Number.isFinite(cob.documentos_pesquisados);
+    const resumo = anual
+      ? `${cob.documentos_pesquisados} documentos oficiais pesquisados em ${cob.periodo_dias} dias, de ` +
+        `${dataBR(cob.primeira_data)} a ${dataBR(cob.ultima_data)}: ` +
+        `${cob.edicoes_principais} edições principais e ${cob.suplementos} suplementos.`
+      : `${cob.edicoes_pesquisadas} edições oficiais pesquisadas, de ` +
+        `${dataBR(cob.primeira_data)} a ${dataBR(cob.ultima_data)}. ` +
+        `${cob.edicoes_com_secao} têm seção própria deste município.`;
+    box.append(el("p", { class: "cobertura-resumo" }, resumo));
+    const nDedup = cob.republicacoes_deduplicadas || 0;
+    const dedup = nDedup
+      ? ` ${nDedup} ${nDedup === 1 ? "republicação foi deduplicada" : "republicações foram deduplicadas"}.` : "";
     box.append(el("p", { class: "cobertura-metodo" },
-      `${cob.registros_conclusivos} atos conclusivos entraram no painel. ${cob.metodo}`));
+      `${cob.registros_conclusivos} atos conclusivos entraram no painel.${dedup} ${cob.metodo}`));
+    if (Array.isArray(cob.limitacoes) && cob.limitacoes.length) {
+      const limites = el("ul", { class: "cobertura-metodo cobertura-limitacoes" });
+      for (const texto of cob.limitacoes) limites.append(el("li", null, texto));
+      box.append(limites);
+    }
     if (!m.contratacoes.length) {
       box.append(el("p", { class: "secao-texto" },
         "Nenhum ato conclusivo foi identificado com esses critérios. " +
         "Isso não significa ausência de gastos: as edições abaixo continuam disponíveis para consulta."));
     }
+    if (cob.fonte_oficial) {
+      const p = el("p", { class: "cobertura-metodo" }, "Referência municipal: ");
+      p.append(el("a", { href: cob.fonte_oficial, target: "_blank", rel: "noopener" },
+        "portal oficial do Diário de Curitiba"));
+      box.append(p);
+    }
     const det = el("details", { class: "edicoes-oficiais" });
     const edicoes = cob.edicoes || D.meta.edicoes || [];
-    det.append(el("summary", null, `Conferir as ${edicoes.length} edições na fonte oficial`));
+    const unidade = anual ? "documentos oficiais" : "edições na fonte oficial";
+    det.append(el("summary", null, `Conferir os ${edicoes.length} ${unidade}`));
     const lista = el("div", { class: "lista-edicoes" });
     for (const e of edicoes) {
+      const complemento = e.tipo === "suplemento"
+        ? `, suplemento ${e.suplemento}` : e.tipo === "principal" ? ", principal" : "";
       lista.append(el("a", { href: e.url, target: "_blank", rel: "noopener" },
-        `Edição ${e.edicao} — ${dataBR(e.data)}`));
+        `Edição ${e.edicao}${complemento} — ${dataBR(e.data)}`));
     }
     det.append(lista);
     box.append(det);
@@ -345,4 +398,17 @@
       "Ponto de atenção é pergunta, nunca acusação. O radar nunca inventa dado.";
   }
   render(seletor.value);
+
+  // Recalcula apenas os SVGs ao mudar a largura, sem fechar acordeões abertos.
+  let temporizadorLargura;
+  window.addEventListener("resize", () => {
+    clearTimeout(temporizadorLargura);
+    temporizadorLargura = setTimeout(() => {
+      const m = D.municipios[seletor.value];
+      if (!m) return;
+      renderMensal(m);
+      renderFornecedores(m);
+      renderDispensas(m);
+    }, 80);
+  });
 })();

@@ -235,6 +235,8 @@ section { padding: 2.5rem 0 1rem; }
 #cobertura[hidden] { display: none; }
 .cobertura-resumo { font-weight: 700; }
 .cobertura-metodo { color: var(--texto-2); font-size: 0.92rem; }
+.cobertura-limitacoes { padding-left: 1.3rem; }
+.cobertura-limitacoes li { margin-bottom: 0.35rem; }
 .edicoes-oficiais { margin-top: 1rem; border-top: 1px dashed var(--linha); }
 .edicoes-oficiais summary {
   min-height: 44px; padding: 0.8rem 0; cursor: pointer; font-weight: 700;
@@ -276,5 +278,4 @@ main > section:nth-child(5) { animation-delay: 0.15s; }
     -webkit-overflow-scrolling: touch;
   }
   .topo-nav a { font-size: 0.82rem; }
-  .grafico svg { min-width: 600px; } /* mantém legível; rola dentro do gráfico */
 }
