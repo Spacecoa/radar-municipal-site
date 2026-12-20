@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Municipal — O dinheiro da prefeitura, traduzido</title>
+<meta name="description" content="Acompanhe os gastos da sua prefeitura em linguagem simples: contratações, pontos de atenção e a pergunta pronta para cobrar explicação.">
+<link rel="stylesheet" href="src/estilo.css">
+<script src="dados.js"></script>
+<script src="src/main.js" defer></script>
+</head>
+<body>
+
+<!-- Barra 1: identidade -->
+<header class="topo" id="topo">
+  <div class="topo-faixa">
+    <a class="marca" href="#topo">Radar<span>Municipal</span></a>
+    <nav class="topo-nav" aria-label="Navegação principal">
+      <a href="#gastos">Gastos</a>
+      <a href="#atencao">Pontos de atenção</a>
+      <a href="#tradutor">Tradutor</a>
+      <a href="#metodologia">Metodologia</a>
+    </nav>
+  </div>
+  <!-- Barra 2: filtro -->
+  <div class="topo-filtro">
+    <label for="seletor-municipio">Município</label>
+    <select id="seletor-municipio"></select>
+    <span class="periodo" id="periodo"></span>
+  </div>
+</header>
+
+<div class="aviso-demo" role="note" id="aviso-demo">
+  <strong>Dados de demonstração.</strong> Este painel mostra exemplos fictícios para
+  apresentar o funcionamento. No piloto, os números virão dos diários oficiais —
+  o radar nunca inventa dado.
+</div>
+
+<main>
+
+  <!-- Abertura -->
+  <section class="abertura">
+    <h1>O dinheiro da sua prefeitura,<br><em>traduzido</em>.</h1>
+    <p class="abertura-texto">Toda prefeitura publica suas compras e contratos no diário oficial —
+    um documento público, mas escrito em burocratês. O Radar Municipal lê esses diários
+    por você e responde em linguagem simples: <strong>quanto foi gasto, com quem,
+    e o que merece pergunta</strong>.</p>
+  </section>
+
+  <!-- Números-chave -->
+  <section id="gastos" aria-labelledby="titulo-gastos">
+    <h2 id="titulo-gastos" class="secao-titulo">O retrato do período</h2>
+    <dl class="kpis" id="kpis"></dl>
+  </section>
+
+  <!-- Gráfico mensal -->
+  <section aria-labelledby="titulo-mensal">
+    <h2 id="titulo-mensal" class="secao-titulo">Quando o dinheiro saiu</h2>
+    <p class="secao-texto">Cada barra é um mês. As cores mostram se a compra passou por
+    <strong>disputa pública</strong> (pregão) ou foi feita <strong>direto, por dispensa</strong>.</p>
+    <div class="grafico" id="grafico-mensal" role="img" aria-label="Gráfico de barras com o gasto mensal por tipo de contratação"></div>
+    <ul class="legenda">
+      <li><span class="cor cor-disputa"></span>Com disputa (pregão)</li>
+      <li><span class="cor cor-dispensa"></span>Sem disputa (dispensa)</li>
+    </ul>
+  </section>
+
+  <!-- Fornecedores -->
+  <section aria-labelledby="titulo-fornecedores">
+    <h2 id="titulo-fornecedores" class="secao-titulo">Quem recebeu</h2>
+    <p class="secao-texto">Fornecedores ordenados pelo total recebido no período.
+    A faixa mostra a fatia de cada um no gasto total.</p>
+    <div class="grafico" id="grafico-fornecedores"></div>
+    <p class="secao-nota" id="nota-concentracao"></p>
+  </section>
+
+  <!-- Limites legais -->
+  <section aria-labelledby="titulo-limites">
+    <h2 id="titulo-limites" class="secao-titulo">As dispensas, uma a uma</h2>
+    <p class="secao-texto">A lei permite comprar sem licitação só até um teto
+    (<span id="limite-rotulo"></span>). Cada marca é uma dispensa;
+    quanto mais perto do teto, maior a atenção.</p>
+    <div class="grafico" id="grafico-dispensas" role="img" aria-label="Dispensas de licitação comparadas ao teto legal"></div>
+    <ul class="legenda">
+      <li><span class="linha-teto"></span>Teto legal: compras e serviços</li>
+      <li><span class="linha-teto teto-obras"></span>Teto legal: obras</li>
+    </ul>
+  </section>
+
+  <!-- Pontos de atenção -->
+  <section id="atencao" aria-labelledby="titulo-atencao">
+    <h2 id="titulo-atencao" class="secao-titulo">Pontos de atenção</h2>
+    <p class="secao-texto">Um ponto de atenção é uma <strong>pergunta, nunca uma acusação</strong>.
+    São padrões nos dados públicos que merecem explicação da prefeitura.
+    Qualquer cidadão pode perguntar — pela Lei de Acesso à Informação (LAI),
+    a prefeitura tem 20 dias para responder.</p>
+    <div id="lista-anomalias"></div>
+  </section>
+
+  <!-- Tradutor -->
+  <section id="tradutor" aria-labelledby="titulo-tradutor">
+    <h2 id="titulo-tradutor" class="secao-titulo">Tradutor do diário oficial</h2>
+    <p class="secao-texto">As palavras que aparecem nos diários — ditas de outro jeito.</p>
+    <div id="glossario"></div>
+  </section>
+
+  <!-- Metodologia -->
+  <section id="metodologia" aria-labelledby="titulo-metodologia">
+    <h2 id="titulo-metodologia" class="secao-titulo">Como o radar funciona</h2>
+    <ol class="passos">
+      <li><strong>Lê o diário oficial</strong> do município todo dia (fontes públicas:
+      Querido Diário e Diário Oficial dos Municípios do Estado do Paraná).</li>
+      <li><strong>Extrai as contratações</strong> — empresa, CNPJ, valor, tipo de contratação.</li>
+      <li><strong>Procura padrões</strong> — repetição de dispensas no limite, concentração
+      em um fornecedor, picos fora da média.</li>
+      <li><strong>Traduz para você</strong> — e sugere a pergunta que cabe na Lei de Acesso
+      à Informação.</li>
+    </ol>
+    <p class="secao-texto">Os limites legais são reajustados todo ano por decreto federal e
+    atualizados no painel todo mês de janeiro. Se uma fonte falha, o município é marcado
+    para revisão — <strong>o radar nunca inventa dado</strong>.</p>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <p><strong>Radar Municipal</strong> — projeto independente, código aberto (AGPL-3.0).<br>
+  Feito para coletivos, observatórios, jornalistas locais e qualquer cidadã ou cidadão.</p>
+  <p class="rodape-links">
+    <a href="https://github.com/Spacecoa/radar-municipal-site" rel="noopener">Código-fonte</a> ·
+    <a href="https://github.com/Spacecoa/radar-municipal" rel="noopener">Motor de dados</a> ·
+    <a href="https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm" rel="noopener">Lei de Acesso à Informação</a>
+  </p>
+</footer>
+
+</body>
+</html>
