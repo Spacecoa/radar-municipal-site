@@ -82,6 +82,64 @@
   }
   seletor.addEventListener("change", () => render(seletor.value));
 
+  /* ---------- resumo em linguagem simples ---------- */
+  function renderResumo(m) {
+    const box = document.getElementById("resumo-periodo");
+    const cs = m.contratacoes;
+    if (!cs.length) {
+      box.textContent = `Em resumo: nenhum ato conclusivo foi identificado em ${m.nome} ` +
+        "neste período sob os critérios do radar. Isso não significa ausência de gastos — " +
+        "as fontes oficiais seguem listadas em “Como o radar funciona”.";
+      return;
+    }
+    const total = cs.reduce((s, c) => s + c.valor, 0);
+    const totalDiretas = cs.filter(ehDireta).reduce((s, c) => s + c.valor, 0);
+    const n = m.anomalias.length;
+    const alertas = n
+      ? `O radar encontrou ${n} ${n === 1 ? "ponto de atenção" : "pontos de atenção"} — ` +
+        "abaixo, cada um vira uma pergunta pronta para a prefeitura."
+      : "O radar não encontrou padrões de atenção neste período.";
+    box.textContent = `Em resumo: ${m.nome} publicou ${cs.length} ` +
+      `${cs.length === 1 ? "ato de contratação" : "atos de contratação"} entre ${periodoBR(m.periodo)}, ` +
+      `somando ${fmtBRLCurto.format(total)} (${fmtBRL.format(total)}) em valores de atos, não de pagamentos. ` +
+      `${fmtPct.format(total ? totalDiretas / total : 0)} desse valor foi contratado sem disputa pública. ${alertas}`;
+  }
+
+  /* ---------- lista completa de contratações ---------- */
+  function renderLista(m) {
+    const box = document.getElementById("lista-contratacoes");
+    const cs = [...m.contratacoes].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+    if (!cs.length) { box.replaceChildren(); return; }
+    const det = el("details", { class: "edicoes-oficiais" });
+    det.append(el("summary", null,
+      `Abrir a lista completa (${cs.length} ${cs.length === 1 ? "ato" : "atos"})`));
+    const lista = el("ol", { class: "lista-contratacoes" });
+    for (const c of cs) {
+      const li = el("li", { class: "ato" });
+      const topo = el("div", { class: "ato-topo" });
+      topo.append(el("span", { class: "ato-data" }, dataBR(c.data)));
+      const direta = ehDireta(c);
+      topo.append(el("span", { class: `ato-selo ${direta ? "selo-dispensa" : "selo-disputa"}` },
+        direta ? "Sem disputa" : "Com disputa"));
+      topo.append(el("span", { class: "ato-valor" }, fmtBRL.format(c.valor)));
+      li.append(topo);
+      li.append(el("p", { class: "ato-objeto" }, objetoDe(c)));
+      const rod = el("p", { class: "ato-fornecedor" },
+        nomeForn(c) +
+        (c.cnpj ? ` — CNPJ ${c.cnpj}${c.cnpj_valido === false ? " (dígito inconsistente na fonte)" : ""}` : "") +
+        (c.modalidade ? ` · ${c.modalidade}` : ""));
+      if (c.fonte_url) {
+        rod.append(" · ");
+        rod.append(el("a", { href: c.fonte_url, target: "_blank", rel: "noopener" },
+          "fonte oficial"));
+      }
+      li.append(rod);
+      lista.append(li);
+    }
+    det.append(lista);
+    box.replaceChildren(det);
+  }
+
   /* ---------- KPIs ---------- */
   function renderKpis(m) {
     const cs = m.contratacoes || [];
@@ -89,8 +147,8 @@
     const diretas = cs.filter(ehDireta);
     const totalDiretas = diretas.reduce((s, c) => s + (c.valor || 0), 0);
     const kpis = [
-      ["Total em atos conclusivos", fmtBRL.format(total),
-       `${cs.length} ${cs.length === 1 ? "registro" : "registros"} no período`],
+      ["Total em atos conclusivos", fmtBRLCurto.format(total),
+       `${fmtBRL.format(total)} em ${cs.length} ${cs.length === 1 ? "registro" : "registros"} no período`],
       ["Sem disputa", fmtPct.format(total ? totalDiretas / total : 0),
        `${diretas.length} ${diretas.length === 1 ? "contratação direta" : "contratações diretas"}`],
       ["Maior ato publicado", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
@@ -380,7 +438,9 @@
       anomalias: Array.isArray(bruto.anomalias) ? bruto.anomalias : []
     };
     document.getElementById("periodo").textContent = `período: ${periodoBR(m.periodo)}`;
+    renderResumo(m);
     renderKpis(m);
+    renderLista(m);
     renderMensal(m);
     renderFornecedores(m);
     renderDispensas(m);
