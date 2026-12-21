@@ -65,8 +65,35 @@ A extração conservadora aceita somente atos com valor global explícito e atri
 confiável. Editais, autorizações, justificativas, erratas, aditivos, reajustes,
 prorrogações, alterações contratuais, apostilamentos e atas ou registros de preços
 não entram como nova contratação. CNPJ inconsistente é preservado como publicado,
-com aviso — nunca corrigido por suposição.
+marcado com `*` e explicado na interface, sem correção por suposição.
+Os valores representam **atos publicados, não pagamentos executados**, e não
+representam todo o gasto municipal.
+
+Arquivos opcionais `cobertura-geral.json` e `cobertura-<ibge>.json`, na pasta de
+dados do motor, alimentam o período, a contagem de edições e os links das fontes.
+O site conserva os campos de edição que efetivamente apresenta; hashes SHA-256,
+URLs de TXT e demais metadados de integridade permanecem completos no motor.
+Para reduzir o tráfego em conexões lentas, o JSON é comprimido em gzip/base64,
+dividido em arquivos pequenos `dados-parte-N.js` (cada um verificável por hash,
+evitando truncamento em transferências) e concatenado por `dados.js`, que o
+descomprime pela API nativa `DecompressionStream`, sem CDN, biblioteca externa
+ou requisição adicional. O gerador reproduz integralmente os arquivos, e o
+painel informa quando o navegador não oferece esse recurso.
+A faixa de origem muda automaticamente de amarelo (demonstração) para verde
+(real) conforme `meta.fonte`. O radar nunca inventa dado.
+
+## Rodar localmente
+
+```bash
+python -m http.server 8000
+# abra http://localhost:8000
+```
+
+## Publicar (GitHub Pages)
+
+Settings → Pages → Source: `main` → pasta raiz. Pronto.
 
 ## Licença
 
-AGPL-3.0 — o código é de quem fiscaliza.
+AGPL-3.0 — veja [LICENSE](LICENSE). Feito para coletivos, observatórios,
+jornalistas locais e qualquer cidadã ou cidadão.
