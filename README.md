@@ -48,11 +48,13 @@ python tools/gerar_dados.py /caminho/radar-municipal/dados -o dados.js
 O painel reúne quatro municípios em dois recortes de cobertura, sempre visíveis
 na interface:
 
-- **Colombo, Paranaguá e Umuarama:** 30 edições da AMP, de 06/11/2026 a
-  18/12/2026, com seções próprias dos três municípios em todas elas. Foram
-  aceitos 11 atos conclusivos de Colombo (R$ 6.835.982,62) e 4 de Paranaguá
-  (R$ 119.217,40). Umuarama aparece com zero registros porque os atos encontrados
-  não passaram nos critérios conclusivos; isso **não significa ausência de gastos**.
+- **Colombo, Paranaguá e Umuarama:** 251 edições da AMP, de 18/12/2025 a
+  17/12/2026 (um ano civil completo; 114 dias úteis sem edição publicada).
+  Foram aceitos 111 atos conclusivos de Colombo (R$ 183.295.980,97),
+  43 de Paranaguá (R$ 8.638.222,61) e 20 de Umuarama (R$ 3.590.783,27),
+  com seções próprias dos municípios encontradas em 241, 242 e 193 edições,
+  respectivamente. A edição de 18/12/2026 ficou fora da janela e não foi
+  estimada.
 - **Curitiba:** 538 documentos do Querido Diário entre 18/12/2025 e 17/12/2026
   (226 edições principais e 312 suplementos), com 75 atos conclusivos após uma
   deduplicação de republicação, totalizando R$ 238.819.295,38. A edição de

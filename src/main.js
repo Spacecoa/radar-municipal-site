@@ -16,6 +16,8 @@
   const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const fmtBRLCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 0 });
   const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
+  // 0% com contratações diretas existentes parece contradição: mostra "<1%".
+  const fmtPctClaro = (v) => (v > 0 && v < 0.01 ? "<1%" : fmtPct.format(v));
 
   const EXPLICACOES = {
     fracionamento: "Quando uma compra grande é dividida em várias menores, cada uma abaixo do valor que exige licitação, a disputa pública some. Juntas, as compras passariam do teto — separadas, passam sem concorrência.",
@@ -102,7 +104,7 @@
     box.textContent = `Em resumo: ${m.nome} publicou ${cs.length} ` +
       `${cs.length === 1 ? "ato de contratação" : "atos de contratação"} entre ${periodoBR(m.periodo)}, ` +
       `somando ${fmtBRLCurto.format(total)} (${fmtBRL.format(total)}) em valores de atos, não de pagamentos. ` +
-      `${fmtPct.format(total ? totalDiretas / total : 0)} desse valor foi contratado sem disputa pública. ${alertas}`;
+      `${fmtPctClaro(total ? totalDiretas / total : 0)} desse valor foi contratado sem disputa pública. ${alertas}`;
   }
 
   /* ---------- lista completa de contratações ---------- */
@@ -149,7 +151,7 @@
     const kpis = [
       ["Total em atos conclusivos", fmtBRLCurto.format(total),
        `${fmtBRL.format(total)} em ${cs.length} ${cs.length === 1 ? "registro" : "registros"} no período`],
-      ["Sem disputa", fmtPct.format(total ? totalDiretas / total : 0),
+      ["Sem disputa", fmtPctClaro(total ? totalDiretas / total : 0),
        `${diretas.length} ${diretas.length === 1 ? "contratação direta" : "contratações diretas"}`],
       ["Maior ato publicado", cs.length ? fmtBRL.format(Math.max(...cs.map(c => c.valor || 0))) : "—", "maior valor individual"],
       ["Pontos de atenção", String(m.anomalias.length), "padrões que merecem pergunta"]
