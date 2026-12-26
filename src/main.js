@@ -16,6 +16,7 @@
   const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const fmtBRLCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 0 });
   const fmtPct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 0 });
+  const fmtCurto1 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 });
   // 0% com contratações diretas existentes parece contradição: mostra "<1%".
   const fmtPctClaro = (v) => (v > 0 && v < 0.01 ? "<1%" : fmtPct.format(v));
 
@@ -311,6 +312,134 @@
     box.innerHTML = svg.join("");
   }
 
+  /* ---------- emendas federais (CGU) ---------- */
+  function renderEmendas(m) {
+    const boxResumo = document.getElementById("resumo-emendas");
+    const boxEscada = document.getElementById("escada-emendas");
+    const boxLista = document.getElementById("lista-emendas");
+    const nota = document.getElementById("nota-emendas");
+    const cob = D.meta.emendas_cobertura;
+    const em = m.emendas || [];
+    boxLista.replaceChildren();
+    if (!cob) {
+      boxResumo.textContent = "Sem dados de emendas nesta carga.";
+      boxEscada.replaceChildren(); nota.textContent = "";
+      return;
+    }
+    const pop = cob.municipios && cob.municipios[seletor.value]
+      ? cob.municipios[seletor.value].populacao_censo2022 : null;
+    if (!em.length) {
+      boxResumo.textContent = `Nenhuma emenda com o código IBGE de ${m.nome} no ` +
+        "arquivo oficial da CGU. Isso não significa ausência de repasses — " +
+        "emendas sem código municipal não entram no recorte.";
+      boxEscada.replaceChildren(); nota.textContent = "";
+      return;
+    }
+    const soma = (k) => em.reduce((s, e) => s + (e[k] || 0), 0);
+    const emp = soma("empenhado"), liq = soma("liquidado"),
+          pago = soma("pago") + soma("rp_pagos");
+    const anos = [...new Set(em.map(e => e.ano))].sort((a, b) => a - b);
+    boxResumo.textContent = `Em resumo: ${em.length} ` +
+      `${em.length === 1 ? "emenda federal" : "emendas federais"} com destino registrado ` +
+      `a ${m.nome} (${anos[0]}–${anos[anos.length - 1]}), ${fmtBRL.format(emp)} ` +
+      `empenhados e ${fmtBRL.format(pago)} pagos, incluindo restos a pagar. ` +
+      "Empenhado e pago não comprovam a entrega do objeto — cada emenda vira " +
+      "uma pergunta: o que foi construído ou comprado com esse dinheiro?";
+    const W = larguraGrafico("escada-emendas"), compacto = W < 480;
+    const rotuloW = compacto ? 86 : 120, barraMax = W - rotuloW - 96;
+    const etapas = [["Empenhado", emp, "var(--tinta)"],
+                    ["Liquidado", liq, "var(--ouro)"],
+                    ["Pago", pago, "var(--cor-disputa)"]];
+    const maxV = Math.max(emp, 1);
+    const svg = [`<svg viewBox="0 0 ${W} ${etapas.length * 46 + 8}" xmlns="http://www.w3.org/2000/svg">`];
+    etapas.forEach(([rot, v, cor], i) => {
+      const y = i * 46 + 6;
+      const w = Math.max(2, barraMax * (v / maxV));
+      svg.push(`<text class="rotulo-eixo" x="0" y="${y + 21}">${rot}</text>`);
+      svg.push(`<rect x="${rotuloW}" y="${y}" width="${w.toFixed(1)}" height="30" fill="${cor}" rx="2"><title>${rot}: ${fmtBRL.format(v)}</title></rect>`);
+      svg.push(`<text class="rotulo-valor" x="${(rotuloW + w + 8).toFixed(1)}" y="${y + 21}">${fmtCurto1.format(v)}</text>`);
+    });
+    svg.push("</svg>");
+    boxEscada.innerHTML = svg.join("");
+    const det = el("details", { class: "edicoes-oficiais" });
+    det.append(el("summary", null,
+      `Ver as ${em.length} ${em.length === 1 ? "emenda" : "emendas"}, uma por linha`));
+    const lista = el("ol", { class: "lista-contratacoes" });
+    for (const e of [...em].sort((a, b) => b.ano - a.ano || a.codigo.localeCompare(b.codigo))) {
+      const li = el("li", { class: "ato" });
+      const topo = el("div", { class: "ato-topo" });
+      topo.append(el("span", { class: "ato-data" }, String(e.ano)));
+      const tipoCurto = /individual/i.test(e.tipo) ? "Individual"
+        : /bancada/i.test(e.tipo) ? "Bancada"
+        : /comiss/i.test(e.tipo) ? "Comissão"
+        : /relator/i.test(e.tipo) ? "Relator" : "Emenda";
+      topo.append(el("span", { class: "ato-selo selo-emenda" }, tipoCurto));
+      topo.append(el("span", { class: "ato-valor" },
+        `${fmtBRL.format(e.pago + e.rp_pagos)} pagos`));
+      li.append(topo);
+      li.append(el("p", { class: "ato-objeto" },
+        `${e.funcao || "Função não informada"}${e.subfuncao ? " — " + e.subfuncao : ""}`));
+      const rod = el("p", { class: "ato-fornecedor" },
+        `${e.autor || "Autor não informado"}` +
+        `${e.numero && e.numero !== "Sem informação" ? ` · ${e.numero}` : ""}` +
+        ` · empenhado ${fmtBRL.format(e.empenhado)}`);
+      if (e.consulta_url) {
+        rod.append(" · ");
+        rod.append(el("a", { href: e.consulta_url, target: "_blank", rel: "noopener" },
+          "consulta oficial CGU"));
+      }
+      li.append(rod);
+      lista.append(li);
+    }
+    det.append(lista);
+    boxLista.append(det);
+    const notas = [];
+    if (pop && pago > 0) {
+      notas.push(`Equivale a ${fmtBRL.format(pago / pop)} pagos por habitante ` +
+        `(população do Censo 2022: ${pop.toLocaleString("pt-BR")}) — serve apenas ` +
+        "para comparar escala entre municípios.");
+    }
+    notas.push(`Fonte: arquivo oficial da CGU, extraído em ${dataBR(cob.extraido_em)}.`);
+    nota.textContent = notas.join(" ");
+  }
+
+  /* ---------- exportação do recorte visível ---------- */
+  function baixar(nome, conteudo, tipo) {
+    const a = el("a", { href: URL.createObjectURL(new Blob([conteudo], { type: tipo })),
+                        download: nome });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function renderExportar(m) {
+    const box = document.getElementById("exportar");
+    if (!m.contratacoes.length) { box.replaceChildren(); return; }
+    const btnCsv = el("button", { class: "botao-exportar", type: "button" }, "Baixar CSV");
+    btnCsv.addEventListener("click", () => {
+      const cab = "data;valor;modalidade;fornecedor;cnpj;objeto;identificador_ato;edicao;fonte_url";
+      const linhas = m.contratacoes.map(c => [
+        c.data, String(c.valor).replace(".", ","), c.modalidade,
+        c.fornecedor || "", c.cnpj || "",
+        (c.objeto || "").replace(/[\r\n;]+/g, " "),
+        c.identificador_ato || "", c.edicao || "", c.fonte_url || ""
+      ].join(";"));
+      baixar(`contratacoes-${seletor.value}.csv`,
+        "\uFEFF" + cab + "\n" + linhas.join("\n"), "text/csv;charset=utf-8");
+    });
+    const btnJson = el("button", { class: "botao-exportar", type: "button" }, "Baixar JSON");
+    btnJson.addEventListener("click", () => {
+      baixar(`contratacoes-${seletor.value}.json`,
+        JSON.stringify({ municipio: m.nome, periodo: m.periodo,
+                         gerado_em: D.meta.gerado_em,
+                         contratacoes: m.contratacoes }, null, 1),
+        "application/json");
+    });
+    box.replaceChildren(
+      el("span", { class: "exportar-rotulo" }, "Leve os dados com você:"),
+      btnCsv, btnJson);
+  }
+
   /* ---------- pontos de atenção ---------- */
   function renderAnomalias(m) {
     const box = document.getElementById("lista-anomalias");
@@ -442,6 +571,8 @@
     document.getElementById("periodo").textContent = `período: ${periodoBR(m.periodo)}`;
     renderResumo(m);
     renderKpis(m);
+    renderEmendas(m);
+    renderExportar(m);
     renderLista(m);
     renderMensal(m);
     renderFornecedores(m);
@@ -471,6 +602,7 @@
       renderMensal(m);
       renderFornecedores(m);
       renderDispensas(m);
+      renderEmendas(m);
     }, 80);
   });
   }
