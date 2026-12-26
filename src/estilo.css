@@ -374,6 +374,21 @@ section { padding: 2.8rem 0 1.2rem; }
 .lista-edicoes a:hover { border-bottom-style: solid; }
 @media (max-width: 36rem) { .lista-edicoes { grid-template-columns: 1fr; } }
 
+/* ---------- exportar / emendas ---------- */
+.exportar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.exportar-rotulo { font-size: 0.85rem; color: var(--texto-2); font-weight: 600; }
+.botao-exportar {
+  font: inherit; font-family: var(--mono); font-size: 0.75rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  background: var(--cartao); color: var(--tinta);
+  border: 1px solid var(--linha-forte); border-radius: var(--raio);
+  padding: 0.5rem 0.9rem; min-height: 44px; cursor: pointer;
+  transition: background 0.12s ease-out;
+}
+.botao-exportar:hover { background: var(--papel-2); }
+.botao-exportar:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+.selo-emenda { background: var(--tinta); color: var(--papel); }
+
 /* ---------- rodapé ---------- */
 .rodape {
   margin-top: 3.5rem; padding: 2.4rem var(--espaco) 3.2rem;
