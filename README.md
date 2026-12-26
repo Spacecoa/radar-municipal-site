@@ -28,6 +28,15 @@ fiscalizar.
 - **Pontos de atenção** — padrões que merecem pergunta (nunca acusação), com a
   **pergunta pronta para copiar** e enviar à prefeitura pela Lei de Acesso à
   Informação.
+- **Emendas federais para o município** — dinheiro que parlamentares federais
+  direcionaram à cidade, segundo a execução financeira da CGU (Portal da
+  Transparência): escada empenhado → liquidado → pago, lista por ano com autor,
+  função e consulta oficial, e pagamento por habitante (Censo 2022, IBGE) só
+  para comparar escala. Execução financeira não comprova a entrega do objeto —
+  o painel diz isso explicitamente.
+- **Exportação do recorte visível** — botões "Baixar CSV" e "Baixar JSON" com
+  as contratações do município selecionado, para jornalistas e pesquisadores
+  trabalharem os dados em qualquer planilha.
 - **Tradutor do diário oficial** — glossário do burocratês em linguagem comum.
 
 ## Como funciona
@@ -62,6 +71,16 @@ na interface:
 
 Cada município oferece os links de todos os documentos de sua cobertura para
 conferência. Curitiba também apresenta o link do portal oficial municipal.
+
+As **emendas parlamentares federais** vêm do arquivo único de dados abertos da
+CGU (`EmendasParlamentares.zip`, 95.239 linhas na extração de 26/12/2026),
+filtrado somente pela coluna **Código Município IBGE** — localidade de texto
+livre sem código nunca é atribuída por suposição. O processador é
+`tools/processar_emendas_cgu.py`, no repositório do motor, e registra URL da
+fonte, data e SHA-256 do arquivo. Cobertura municipal do piloto: Curitiba 83
+emendas, Umuarama 33, Colombo 11 e Paranaguá 5 (anos 2014–2024 e 2026,
+conforme a fonte; a ausência de um ano no recorte não prova ausência de
+repasse, pois emendas sem código IBGE não entram).
 
 A extração conservadora aceita somente atos com valor global explícito e atribuição
 confiável. Editais, autorizações, justificativas, erratas, aditivos, reajustes,

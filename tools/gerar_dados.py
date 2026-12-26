@@ -39,7 +39,7 @@ NOMES = {
     "4101408": ("Apucarana", "PR"), "4119905": ("Ponta Grossa", "PR"),
     "4109401": ("Guarapuava", "PR"), "4104808": ("Cascavel", "PR"),
     "4127700": ("Toledo", "PR"), "4108304": ("Foz do Iguaçu", "PR"),
-    "4118209": ("Paranaguá", "PR"),
+    "4118204": ("Paranaguá", "PR"),
 }
 
 
@@ -104,9 +104,12 @@ def main():
                          and c.get("fornecedor")), None)
             a["fornecedor"] = forn  # None -> site mostra "Fornecedor não identificado"
             anomalias.append(a)
+        emendas_path = args.dados / f"emendas-{ibge}.jsonl"
+        emendas = ([json.loads(l) for l in emendas_path.read_text("utf-8").splitlines() if l]
+                   if emendas_path.exists() else [])
         municipios[ibge] = {"nome": nome, "uf": uf, "periodo": periodo,
                             "contratacoes": cs, "anomalias": anomalias,
-                            "cobertura": cobertura}
+                            "cobertura": cobertura, "emendas": emendas}
 
     geral_path = args.dados / "cobertura-geral.json"
     geral = json.loads(geral_path.read_text("utf-8")) if geral_path.exists() else {}
@@ -120,10 +123,14 @@ def main():
         fonte = (f"Diário Oficial dos Municípios do Paraná (AMP), "
                  f"{geral['edicoes_pesquisadas']} edições de "
                  f"{geral['primeira_data']} a {geral['ultima_data']}")
+    em_cob_path = args.dados / "emendas-cobertura.json"
+    em_cob = (json.loads(em_cob_path.read_text("utf-8"))
+              if em_cob_path.exists() else None)
     saida = {"meta": {"gerado_em": date.today().isoformat(),
                       "fonte": fonte,
                       "limites_legais": LIMITES,
-                      "edicoes": edicoes_globais or []},
+                      "edicoes": edicoes_globais or [],
+                      "emendas_cobertura": em_cob},
              "municipios": municipios}
     payload = (
         "/* Gerado por tools/gerar_dados.py — não editar à mão. */\n"
@@ -135,8 +142,11 @@ def main():
     # cada arquivo caiba em revisões e transferências sem truncamento;
     # dados.js apenas concatena as partes e descomprime.
     cru = base64.b64encode(compactado).decode("ascii")
-    n_partes = 10
-    tam = -(-len(cru) // n_partes)
+    # Alvo de ~5.000 chars por parte: tamanho que sobrevive a transcrições
+    # e transferências sem truncamento (lição dos incidentes de dez/2026).
+    tam = 5000
+    tam -= tam % 4
+    n_partes = -(-len(cru) // tam)
     tam -= tam % 4
     partes = [cru[i:i + tam] for i in range(0, len(cru), tam)]
     while len(partes) > n_partes:  # funde a cauda na última parte

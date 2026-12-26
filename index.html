@@ -25,6 +25,7 @@
 <script src="dados-parte-14.js"></script>
 <script src="dados-parte-15.js"></script>
 <script src="dados-parte-16.js"></script>
+<script src="dados-parte-17.js"></script>
 <script src="dados.js"></script>
 <script src="src/main.js" defer></script>
 </head>
@@ -36,6 +37,7 @@
     <a class="marca" href="#topo">Radar<span>Municipal</span></a>
     <nav class="topo-nav" aria-label="Navegação principal">
       <a href="#gastos">Gastos</a>
+      <a href="#emendas">Emendas</a>
       <a href="#contratacoes">Contratações</a>
       <a href="#atencao">Pontos de atenção</a>
       <a href="#tradutor">Tradutor</a>
@@ -72,6 +74,20 @@
     <h2 id="titulo-gastos" class="secao-titulo">O retrato do período</h2>
     <p class="resumo-periodo" id="resumo-periodo"></p>
     <dl class="kpis" id="kpis"></dl>
+  </section>
+
+  <!-- Emendas federais -->
+  <section id="emendas" aria-labelledby="titulo-emendas">
+    <h2 id="titulo-emendas" class="secao-titulo">Emendas federais para o município</h2>
+    <p class="secao-texto">Dinheiro que parlamentares federais direcionaram ao município,
+    segundo a execução financeira publicada pela CGU (Portal da Transparência).
+    A escada mostra <strong>empenhado → liquidado → pago</strong>.
+    Execução financeira não é entrega: comprovar o objeto exige outras fontes —
+    e vira uma boa pergunta pela LAI.</p>
+    <p class="resumo-periodo" id="resumo-emendas"></p>
+    <div class="grafico" id="escada-emendas" role="img" aria-label="Escada financeira das emendas: empenhado, liquidado e pago"></div>
+    <div id="lista-emendas"></div>
+    <p class="secao-nota" id="nota-emendas"></p>
   </section>
 
   <!-- Gráfico mensal -->
@@ -115,6 +131,7 @@
     Cada linha diz <strong>quando</strong>, <strong>o quê</strong>, <strong>com quem</strong> e
     <strong>por quanto</strong> — o selo mostra se houve disputa pública.
     O link “fonte” abre o documento oficial de onde a informação saiu.</p>
+    <div class="exportar" id="exportar"></div>
     <div id="lista-contratacoes"></div>
   </section>
 
